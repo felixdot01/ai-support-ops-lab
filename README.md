@@ -1,0 +1,62 @@
+# AI Customer Experience & Support Operations Lab
+
+A 30-day portfolio project: building the support operation of a fictional AI SaaS company on real infrastructure, one lab at a time. Each lab documents the problem, the decision, the steps, the tests, the result and the limitations.
+
+Live domain: `hefstai.com` (helpdesk at `support.hefstai.com`). Languages: English and Portuguese.
+
+## Architecture (Lab 1)
+
+```mermaid
+flowchart LR
+    C[Customer browser] -->|HTTPS| CF[Cloudflare<br/>proxy, SSL mode Full]
+    CF -->|HTTPS| CD[Caddy 2<br/>tls internal]
+    subgraph VPS[Hostinger KVM 2, Ubuntu 24.04, UFW: 22/80/443]
+        CD -->|127.0.0.1:3000| RAILS[Chatwoot Rails]
+        RAILS --- SK[Sidekiq]
+        RAILS --- PG[(Postgres)]
+        RAILS --- RD[(Redis)]
+        PG -.->|pg_dump| BK[~/backups]
+    end
+    A[Support agent] -->|HTTPS| CF
+```
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Server | Hostinger KVM 2 (2 vCPU, 8 GB RAM, 100 GB NVMe), Ubuntu 24.04 |
+| Runtime | Docker and Docker Compose |
+| Helpdesk | Chatwoot (official `docker-compose.production.yaml`) |
+| Reverse proxy | Caddy 2 |
+| DNS / CDN | Cloudflare Free (domain registered at Namecheap) |
+
+## Monthly cost
+
+| Item | Cost |
+|---|---|
+| VPS (Hostinger KVM 2, monthly billing) | about EUR 11 (R$ 70.99) |
+| Domain `hefstai.com` | about EUR 1 per month (annual fee spread out, approximate) |
+| Cloudflare Free | EUR 0 |
+| Chatwoot (self-hosted community edition) | EUR 0 |
+| LLM APIs (from Lab 2) | to be measured, budget cap EUR 3 to 4 |
+| **Target total** | **EUR 10 to 15** |
+
+## Lab status
+
+- [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
+- [ ] Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot
+- [ ] Later labs: automation, observability, evaluation, model comparison
+- [ ] Portfolio packaging
+
+Open items in Lab 1: automated backups and an offsite backup copy.
+
+## Documentation
+
+- [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
+- [Runbook](docs/runbook.md)
+- [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
+- [Security and publishing hygiene](SECURITY.md)
+
+## Security
+
+No secrets, IP addresses or personal data are published here. The server IP appears as `<VPS_IP>`, and all secrets are placeholders (see [`.env.example`](.env.example)). The safe way to generate and store secrets, and a pre-publish checklist, are in [SECURITY.md](SECURITY.md).
