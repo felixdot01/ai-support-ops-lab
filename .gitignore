@@ -1,0 +1,20 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# Backups and dumps
+backups/
+*.sql
+*.sql.gz
+*.dump
+*.tar.gz
+
+# Misc
+.DS_Store
+*.log
+screenshots-raw/
