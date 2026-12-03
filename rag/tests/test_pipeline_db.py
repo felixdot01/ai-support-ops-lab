@@ -1,0 +1,97 @@
+"""End-to-end ingest and search against a real Postgres with pgvector.
+
+Uses a fake bag-of-words embedder so it needs no model download. Runs only when
+KB_TEST_DATABASE_URL points to a throwaway database.
+"""
+import hashlib
+import os
+import re
+import sys
+
+import numpy as np
+import pytest
+
+from hefstai_rag import db, ingest
+
+URL = os.environ.get("KB_TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="KB_TEST_DATABASE_URL not set")
+
+
+class FakeEmbedder:
+    model_name = "fake-bow-256"
+    dim = 256
+
+    def _vec(self, text):
+        v = np.zeros(self.dim)
+        for w in re.findall(r"[a-z0-9]+", text.lower()):
+            v[int(hashlib.md5(w.encode()).hexdigest(), 16) % self.dim] += 1
+        return (v / (np.linalg.norm(v) or 1)).tolist()
+
+    def embed_documents(self, docs):
+        return [self._vec(t + " " + x) for t, x in docs]
+
+    def embed_query(self, text):
+        return self._vec(text)
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "kb", "articles")
+    for name in sorted(os.listdir(src)):
+        (tmp_path / name).write_text(open(os.path.join(src, name), encoding="utf-8").read(), encoding="utf-8")
+    monkeypatch.setenv("KB_DATABASE_URL", URL)
+    monkeypatch.setenv("KB_ARTICLES_DIR", str(tmp_path))
+    monkeypatch.setattr("hefstai_rag.embedder.get_embedder", lambda *a, **k: FakeEmbedder())
+    conn = db.connect(URL)
+    db.drop_schema(conn)
+    yield tmp_path, conn
+    conn.close()
+
+
+def run_ingest(monkeypatch, *args):
+    monkeypatch.setattr(sys, "argv", ["ingest", *args])
+    ingest.main()
+
+
+def test_ingest_search_update_delete(env, monkeypatch, capsys):
+    articles_dir, conn = env
+
+    run_ingest(monkeypatch)
+    assert "20 added" in capsys.readouterr().out
+    n_chunks = conn.execute("SELECT count(*) FROM kb_chunks").fetchone()[0]
+    assert n_chunks > 60
+
+    hits = db.search(conn, FakeEmbedder().embed_query("refund within 14 days of your first payment"), k=3)
+    assert hits[0].article_id == "refund-policy"
+    assert hits[0].sensitive is True
+    assert 0 < hits[0].similarity <= 1
+
+    # second run: nothing changes
+    run_ingest(monkeypatch)
+    assert "0 added, 0 updated, 20 unchanged, 0 removed" in capsys.readouterr().out
+
+    # edit one article, delete another
+    p = articles_dir / "19-supported-languages-and-browsers.md"
+    p.write_text(p.read_text() + "\n## Linux\n\nHefstai works on Linux in Chrome and Firefox.\n")
+    (articles_dir / "18-slow-or-failed-generations.md").unlink()
+    run_ingest(monkeypatch)
+    out = capsys.readouterr().out
+    assert "0 added, 1 updated, 18 unchanged, 1 removed" in out
+    assert conn.execute(
+        "SELECT count(*) FROM kb_chunks WHERE article_id = 'slow-or-failed-generations'"
+    ).fetchone()[0] == 0
+    assert conn.execute(
+        "SELECT count(*) FROM kb_chunks WHERE heading = 'Linux'"
+    ).fetchone()[0] == 1
+
+    # the HNSW index exists
+    assert conn.execute(
+        "SELECT count(*) FROM pg_indexes WHERE indexname = 'kb_chunks_embedding_hnsw'"
+    ).fetchone()[0] == 1
+
+
+def test_dimension_mismatch_is_refused(env):
+    _, conn = env
+    db.ensure_schema(conn, 256)
+    with pytest.raises(SystemExit, match="--rebuild"):
+        db.ensure_schema(conn, 768)
