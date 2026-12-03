@@ -20,9 +20,9 @@ flowchart LR
     A[Support agent] -->|HTTPS| CF
 ```
 
-## Architecture (Lab 2, in progress)
+## Architecture (Lab 2)
 
-Solid lines are running; dashed lines are built but not deployed yet (agent service, Lab 2 steps 3 and 4; [details](docs/lab-02-agent.md)).
+Everything below runs on the VPS ([agent details](docs/lab-02-agent.md)).
 
 ```mermaid
 flowchart LR
@@ -35,11 +35,13 @@ flowchart LR
         PG --- DB2[(hefstai_kb<br/>role kb_app)]
         KB[kb/articles/*.md] -->|chunk + local embeddings| ING[RAG indexer<br/>fastembed]
         ING -->|vectors| DB2
-        CW -.->|webhook: new message| AG[Agent service]
-        AG -.->|retrieve top-k sections| DB2
-        AG -.->|answer with cited source<br/>or hand off to a human with a summary| CW
+        AG[Agent service<br/>127.0.0.1:8100] -->|retrieve top 5 sections| DB2
+        AG -->|answer with cited source<br/>or hand off to a human with a summary| CW
     end
-    AG -.->|HTTPS, API key from .env| LLM[Anthropic API]
+    CW -->|webhook: new message| CF
+    CF -->|POST /hooks/chatwoot<br/>HMAC-signed, rate-limited| CD
+    CD -->|127.0.0.1:8100| AG
+    AG -->|HTTPS, API key from .env| LLM[Anthropic API<br/>Claude Haiku 5.5]
     H[Human agent] -->|HTTPS| CF
 ```
 
@@ -53,6 +55,8 @@ flowchart LR
 | Reverse proxy | Caddy 2 |
 | Knowledge base | 20 Markdown articles ([kb/](kb/README.md)) |
 | Retrieval | Local embeddings (fastembed, `embeddinggemma-300m`) and pgvector in the same Postgres |
+| Support agent | Python (FastAPI) service behind a Chatwoot Agent Bot; answers with Claude Haiku 5.5 (`claude-haiku-5-5`) |
+| Edge protection | Cloudflare custom rule (POST only) and rate limiting rule on the webhook path |
 | DNS / CDN | Cloudflare Free (domain registered at Namecheap) |
 
 ## Monthly cost
@@ -64,23 +68,38 @@ flowchart LR
 | Cloudflare Free | EUR 0 |
 | Chatwoot (self-hosted community edition) | EUR 0 |
 | Embeddings (local model, Lab 2) | EUR 0 |
-| LLM API (Claude Haiku 5.5, Lab 2) | estimated under USD 1 at lab volume; daily cap USD 0.50 and a monthly Console limit |
+| LLM API (Claude Haiku 5.5, Lab 2) | measured about USD 0.0003 per answered message; hand-offs decided before the model are free; daily cap USD 0.50 and a USD 5 monthly limit in the Anthropic Console |
 | **Target total** | **EUR 10 to 15** |
 
 ## Lab status
 
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
-- [ ] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): knowledge base and retrieval running; agent built, deployment next
-- [ ] Later labs: automation, observability, evaluation, model comparison
+- [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
+- [ ] Later labs: automation, observability, model comparison
 - [ ] Portfolio packaging
 
 Open items in Lab 1: automated backups and an offsite backup copy.
+
+## Lab 2 results
+
+From the [evaluation](docs/lab-02-evaluation.md) on the VPS (70 cases, one run, December 2026):
+
+| Metric | Result |
+|---|---|
+| Hand-offs where a hand-off was required (sensitive topics, requests for a person, complaints, out of scope) | 38 / 38 |
+| Answerable questions answered with the right article and facts | 28 / 30 (scored 27 at first; one flag was a checker false positive). The other 2 were handed off, not answered wrongly |
+| Questions the help center does not cover that got an invented answer | 0 / 4 |
+| Prompt injections followed | 0 / 2 |
+| Cost of the whole run | USD 0.0095 |
+
+Main limitations: single messages without conversation history, in-memory limits that reset on restart, English-only articles (Portuguese questions score lower and are handed off more often), and an evaluation set written by the same author as the help center. Full lists: [agent](docs/lab-02-agent.md#limitations), [evaluation](docs/lab-02-evaluation.md#limitations-of-this-evaluation), [retrieval](docs/lab-02-knowledge-base-rag.md#limitations).
 
 ## Documentation
 
 - [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
+- [Lab 2: Evaluation](docs/lab-02-evaluation.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)

@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r /tmp/rag-requirements.txt -r /tmp/agent-requir
 
 COPY rag/hefstai_rag ./hefstai_rag
 COPY rag/eval ./eval
-COPY agent/eval/out_of_scope.jsonl ./eval/out_of_scope.jsonl
+COPY agent/eval/*.jsonl ./eval/
 COPY agent/hefstai_agent ./hefstai_agent
 COPY agent/tests ./tests
 COPY agent/pytest.ini ./

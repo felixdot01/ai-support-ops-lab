@@ -88,6 +88,8 @@ The private note for the human agent contains the reason, Claude's one-line summ
 
 Per answered message: about 1,500 to 3,000 input tokens (instructions + 5 sections) and 100 to 300 output tokens. At USD 0.10 / 0.50 per million tokens that is roughly USD 0.0003 to 0.0005 per answer, so USD 5 covers on the order of 10,000 answers. Hand-offs decided before the model call cost nothing. Real numbers come from the `cost_usd` field in the logs.
 
+Measured: the first live answer used 1,781 input and 293 output tokens (USD 0.000325); the [evaluation](lab-02-evaluation.md) averaged USD 0.00028 per model call over 34 calls. At lab volume the monthly spend stays in cents; the USD 5 Console limit is a safety net, not a forecast.
+
 ## Tests
 
 | Test | Result |
@@ -140,7 +142,7 @@ Problems found and fixed during the test:
 | Custom rule "Block non-POST on Chatwoot webhook" | host `support.hefstai.com`, path `/hooks/chatwoot`, method not `POST` | Block | GET returns `403` from Cloudflare (was `405` from Caddy) |
 | Rate limiting rule "Rate limit Chatwoot webhook" (the one rule of the Free plan) | host `support.hefstai.com`, path `/hooks/chatwoot` | 20 requests per 10 seconds per IP, then Block for 10 seconds | 60 unsigned POSTs, 20 in parallel: 41 reached the agent (`401`), 19 got `429` |
 
-Cloudflare counts approximately: 25 sequential POSTs right after the rule was created were not blocked, and the burst above let 41 through before blocking. The agent's own limits stay the real cap; the edge rule only cuts floods early. Chatwoot's webhooks come from the VPS address, so a flood from that address would also delay real webhooks for 10 seconds; Chatwoot retries on 429.
+Cloudflare counts approximately: 25 sequential POSTs right after the rule was created were not blocked, and the burst above let 41 through before blocking. The agent's own limits stay the real cap; the edge rule only cuts floods early. Chatwoot's webhooks come from the VPS address, so a flood from that address would also block real webhooks for 10 seconds. Chatwoot retries a 429 up to 3 attempts, 3 seconds apart; if all fail it moves the conversation to the human queue, so a customer is never left with the bot.
 
 ## Limitations
 
@@ -150,3 +152,6 @@ Cloudflare counts approximately: 25 sequential POSTs right after the rule was cr
 - Billing questions are always handed off, even harmless ones such as "Do you accept PayPal?".
 - The human-request detection is a keyword list (plus Claude's `needs_human`); unusual phrasings may get an answer first.
 - Attachments are ignored; a message with no text is handed off.
+- A sensitive section at the top of the results hands the message off even when the question itself is harmless (in the evaluation: "How do I cancel my subscription?" was handed off because the refund policy ranked first).
+- Portuguese questions score lower against the English articles and are handed off more often.
+- The hand-off message promises a reply during support hours, but nobody watches the human queue in this lab.
