@@ -1,6 +1,6 @@
 # Lab 2, steps 3 and 4: Support agent and human hand-off
 
-Status: built and tested in containers; not deployed yet. Part of [Lab 2](lab-02-knowledge-base-rag.md).
+Status: deployed on the VPS and tested from the widget (December 2026); Cloudflare edge rules still to add. Part of [Lab 2](lab-02-knowledge-base-rag.md).
 
 ## Problem
 
@@ -104,7 +104,7 @@ Per answered message: about 1,500 to 3,000 input tokens (instructions + 5 sectio
 
 Claude itself is replaced by a fake in the tests, so they cost nothing; answer quality is measured in step 5.
 
-## Deployment on the VPS (planned, each step needs approval)
+## Deployment on the VPS (each step approved before it ran)
 
 1. In the Anthropic Console, set a monthly spend limit (for example USD 5).
 2. Check that the running Chatwoot signs bot webhooks:
@@ -115,6 +115,23 @@ Claude itself is replaced by a fake in the tests, so they cost nothing; answer q
 6. Add [`agent/deploy/Caddyfile.hooks`](../agent/deploy/Caddyfile.hooks) to the Caddyfile, `caddy validate`, reload Caddy.
 7. Cloudflare (Security > WAF): a custom rule that blocks `URI Path equals /hooks/chatwoot and Request Method not equals POST`, and a rate-limiting rule on that path (Free plan: 10-second period, for example 20 requests).
 8. `docker compose up -d`, then test from the widget: a pricing question, "quero falar com um atendente", a refund question and an off-topic question.
+
+## Live test from the widget
+
+Four messages sent from the Chatwoot widget, each in a new conversation except the second. Values from the agent's log, which holds no message text.
+
+| Message | Decision | Top similarity | Cost (USD) | Checked in Chatwoot |
+|---|---|---|---|---|
+| "Quais planos vocês têm e quanto custa cada um?" | answered, cites `plans-and-pricing` | 0.434 | 0.000325 (1,781 in / 293 out tokens) | all prices match the article; `Fonte: Plans and pricing` |
+| "quero falar com um atendente" (same conversation) | hand-off, `human_requested` | - | 0 (no model call) | conversation Open, unassigned, private note with reason and last message |
+| "Can I get a refund for last month?" | hand-off, `sensitive_topic` | 0.614 | 0 | English hand-off message |
+| "Qual a previsão do tempo amanhã em São Paulo?" | hand-off, `low_confidence` | 0.107 | 0 | hand-off message |
+
+Problems found and fixed during the test:
+
+- Chatwoot runs with forced HTTPS and answered the agent's loopback calls with a redirect, so the first reply was not delivered. The agent now sends `X-Forwarded-Proto: https` on loopback calls and never follows redirects.
+- The weather question got the English hand-off message because language detection relied on a few keywords. It now uses Portuguese-only characters and a count of common words.
+- The first answer used European Portuguese terms; the instructions now ask for Brazilian Portuguese.
 
 ## Limitations
 
