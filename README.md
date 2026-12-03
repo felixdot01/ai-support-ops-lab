@@ -28,6 +28,8 @@ flowchart LR
 | Runtime | Docker and Docker Compose |
 | Helpdesk | Chatwoot (official `docker-compose.production.yaml`) |
 | Reverse proxy | Caddy 2 |
+| Knowledge base | 20 Markdown articles ([kb/](kb/README.md)) |
+| Retrieval | Local embeddings (fastembed, `embeddinggemma-300m`) and pgvector in the same Postgres |
 | DNS / CDN | Cloudflare Free (domain registered at Namecheap) |
 
 ## Monthly cost
@@ -38,13 +40,14 @@ flowchart LR
 | Domain `hefstai.com` | about EUR 1 per month (annual fee spread out, approximate) |
 | Cloudflare Free | EUR 0 |
 | Chatwoot (self-hosted community edition) | EUR 0 |
+| Embeddings (local model, Lab 2) | EUR 0 |
 | LLM APIs (from Lab 2) | to be measured, budget cap EUR 3 to 4 |
 | **Target total** | **EUR 10 to 15** |
 
 ## Lab status
 
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
-- [ ] Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot
+- [ ] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): knowledge base and retrieval built; agent next
 - [ ] Later labs: automation, observability, evaluation, model comparison
 - [ ] Portfolio packaging
 
@@ -53,8 +56,10 @@ Open items in Lab 1: automated backups and an offsite backup copy.
 ## Documentation
 
 - [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
+- [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
+- [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security
