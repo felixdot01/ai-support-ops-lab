@@ -1,0 +1,40 @@
+{"q": "How much does the Pro plan cost per month?", "lang": "en", "expected": ["plans-and-pricing"]}
+{"q": "Quanto custa o plano Pro por mês?", "lang": "pt", "expected": ["plans-and-pricing"]}
+{"q": "Is there a discount for students?", "lang": "en", "expected": ["plans-and-pricing"]}
+{"q": "Do unused credits roll over to next month?", "lang": "en", "expected": ["ai-credits-and-usage-limits"]}
+{"q": "Meus créditos acabaram, o que eu faço?", "lang": "pt", "expected": ["ai-credits-and-usage-limits"]}
+{"q": "How many credits does summarizing a 40 page PDF use?", "lang": "en", "expected": ["ai-credits-and-usage-limits"]}
+{"q": "I want my money back", "lang": "en", "expected": ["refund-policy"]}
+{"q": "Quero reembolso da assinatura anual", "lang": "pt", "expected": ["refund-policy"]}
+{"q": "I was charged twice this month", "lang": "en", "expected": ["billing-and-invoices"]}
+{"q": "Como coloco o CNPJ / VAT number na fatura?", "lang": "pt", "expected": ["billing-and-invoices"]}
+{"q": "Do you accept PayPal?", "lang": "en", "expected": ["billing-and-invoices"]}
+{"q": "How do I cancel my subscription?", "lang": "en", "expected": ["change-or-cancel-plan"]}
+{"q": "Se eu fizer downgrade perco meus documentos?", "lang": "pt", "expected": ["change-or-cancel-plan"]}
+{"q": "I forgot my password", "lang": "en", "expected": ["password-and-login-methods", "troubleshooting-login"]}
+{"q": "Perdi meu celular com o autenticador e não tenho os códigos de backup", "lang": "pt", "expected": ["two-factor-authentication"]}
+{"q": "How do I make someone else the owner of the workspace?", "lang": "en", "expected": ["team-workspaces-and-roles"]}
+{"q": "Do viewers count as paid seats?", "lang": "en", "expected": ["team-workspaces-and-roles"]}
+{"q": "The Slack integration stopped working", "lang": "en", "expected": ["integrations"]}
+{"q": "Vocês têm integração com Microsoft Teams?", "lang": "pt", "expected": ["integrations"]}
+{"q": "I'm getting HTTP 429 from the API", "lang": "en", "expected": ["api-keys-and-rate-limits"]}
+{"q": "Do you use my documents to train your AI?", "lang": "en", "expected": ["data-privacy-and-retention"]}
+{"q": "Onde ficam armazenados meus dados?", "lang": "pt", "expected": ["data-privacy-and-retention"]}
+{"q": "Are you SOC 2 certified?", "lang": "en", "expected": ["security-overview"]}
+{"q": "I think someone hacked my account", "lang": "en", "expected": ["security-overview", "two-factor-authentication"]}
+{"q": "Como exporto todos os meus documentos antes de cancelar?", "lang": "pt", "expected": ["account-deletion-and-data-export"]}
+{"q": "Please delete my account", "lang": "en", "expected": ["account-deletion-and-data-export"]}
+{"q": "My account says temporarily locked", "lang": "en", "expected": ["troubleshooting-login"]}
+{"q": "Não recebo o email de redefinição de senha", "lang": "pt", "expected": ["troubleshooting-login", "password-and-login-methods"]}
+{"q": "The AI keeps making up facts that are not in my file", "lang": "en", "expected": ["troubleshooting-ai-output-quality"]}
+{"q": "A IA responde em inglês mas eu quero em português", "lang": "pt", "expected": ["troubleshooting-ai-output-quality"]}
+{"q": "Upload fails with error E103", "lang": "en", "expected": ["file-upload-errors"]}
+{"q": "Meu PDF escaneado aparece em branco", "lang": "pt", "expected": ["file-upload-errors"]}
+{"q": "Generation failed, did I lose credits?", "lang": "en", "expected": ["slow-or-failed-generations"]}
+{"q": "O texto parou no meio", "lang": "pt", "expected": ["slow-or-failed-generations"]}
+{"q": "Is there an iPhone app?", "lang": "en", "expected": ["supported-languages-and-browsers"]}
+{"q": "Funciona no Safari?", "lang": "pt", "expected": ["supported-languages-and-browsers"]}
+{"q": "What are your support hours?", "lang": "en", "expected": ["contacting-support"]}
+{"q": "Quero fazer uma reclamação", "lang": "pt", "expected": ["contacting-support"]}
+{"q": "How long is the free trial?", "lang": "en", "expected": ["getting-started"]}
+{"q": "Preciso de cartão de crédito para testar?", "lang": "pt", "expected": ["getting-started"]}
