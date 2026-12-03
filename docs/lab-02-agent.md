@@ -67,7 +67,22 @@ The private note for the human agent contains the reason, Claude's one-line summ
 
 ## Choosing MIN_SIMILARITY
 
-`python -m hefstai_agent.calibrate` runs retrieval only (no Claude calls, no cost) on the 40 in-scope questions and 20 out-of-scope questions ([`agent/eval/out_of_scope.jsonl`](../agent/eval/out_of_scope.jsonl), weather, football, recipes...) and prints, for thresholds from 0.20 to 0.60, how many in-scope questions keep the right article and how many out-of-scope questions are escalated. Result on the VPS: to be added.
+`python -m hefstai_agent.calibrate` runs retrieval only (no Claude calls, no cost) on the 40 in-scope questions and 20 out-of-scope questions ([`agent/eval/out_of_scope.jsonl`](../agent/eval/out_of_scope.jsonl), weather, football, recipes...) and prints, for thresholds from 0.20 to 0.60, how many in-scope questions keep the right article and how many out-of-scope questions are escalated. Result on the VPS (December 2026, `embeddinggemma-300m`, top 5 sections):
+
+| MIN_SIMILARITY | In-scope kept (of 40) | Out-of-scope escalated (of 20) |
+|---|---|---|
+| 0.26 | 39 | 17 |
+| 0.28 | 39 | 18 |
+| 0.30 | 38 | 18 |
+| 0.32 | 38 | 19 |
+| **0.34** | **38** | **20** |
+| 0.38 | 38 | 20 |
+| 0.40 | 36 | 20 |
+| 0.44 | 35 | 20 |
+| 0.50 | 29 | 20 |
+| 0.60 | 10 | 20 |
+
+**0.34** is the lowest threshold that escalates every out-of-scope question while keeping 38 of 40 in-scope ones; it is now the default. Values up to 0.38 give the same result, so 0.34 leaves margin on the in-scope side. The two in-scope questions lost at 0.34 are escalated to a person, not answered wrongly.
 
 ## Cost estimate
 

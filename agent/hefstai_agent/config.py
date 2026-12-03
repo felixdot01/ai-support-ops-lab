@@ -25,7 +25,7 @@ class Settings:
     effort: str = "low"
     # Retrieval and escalation
     retrieval_k: int = 5
-    min_similarity: float = 0.30
+    min_similarity: float = 0.34
     # Abuse and cost limits
     max_replies_per_conversation_per_hour: int = 10
     max_replies_per_hour: int = 60
@@ -50,7 +50,7 @@ def load_settings() -> Settings:
         max_tokens=int(env("ANSWER_MAX_TOKENS", "1024")),
         effort=env("ANSWER_EFFORT", "low"),
         retrieval_k=int(env("RETRIEVAL_K", "5")),
-        min_similarity=float(env("MIN_SIMILARITY", "0.30")),
+        min_similarity=float(env("MIN_SIMILARITY", "0.34")),
         max_replies_per_conversation_per_hour=int(env("MAX_REPLIES_PER_CONVERSATION_PER_HOUR", "10")),
         max_replies_per_hour=int(env("MAX_REPLIES_PER_HOUR", "60")),
         daily_budget_usd=float(env("DAILY_BUDGET_USD", "0.50")),
