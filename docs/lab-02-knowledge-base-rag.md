@@ -1,13 +1,13 @@
 # Lab 2: Knowledge base, RAG and AI agent
 
-Status: in progress. Steps 1 and 2 (knowledge base and retrieval) are done and running on the VPS. Steps 3 to 6 not started.
+Status: in progress. Steps 1 and 2 (knowledge base and retrieval) are done and running on the VPS. Steps 3 and 4 (agent and hand-off) are built and tested, not deployed yet ([agent guide](lab-02-agent.md)).
 
 | Step | Status |
 |---|---|
 | 1. Knowledge base: 20 fictional help-center articles | Done |
 | 2. RAG: chunking, local embeddings, pgvector | Done, running on the VPS |
-| 3. Agent service: Chatwoot webhook, retrieval, cited answer | Not started (needs an Anthropic API key) |
-| 4. Escalation to a human with a summary | Not started |
+| 3. Agent service: Chatwoot webhook, retrieval, cited answer | Built and tested; deployment pending ([details](lab-02-agent.md)) |
+| 4. Escalation to a human with a summary | Built and tested; deployment pending |
 | 5. Evaluation: accuracy, hallucinations, escalations | Retrieval question set started (40 questions) |
 | 6. README and runbook with costs and limitations | Partly done (this page) |
 
