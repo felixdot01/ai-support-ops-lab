@@ -1,0 +1,22 @@
+# Knowledge-base indexer. Usage (from this directory):
+#   docker compose build
+#   docker compose run --rm rag hefstai_rag.ingest
+#   docker compose run --rm rag hefstai_rag.search "how do I get a refund?"
+services:
+  rag:
+    build: .
+    image: hefstai-rag:local
+    # host network: Chatwoot's Postgres listens on 127.0.0.1:5432 only
+    network_mode: host
+    environment:
+      KB_DATABASE_URL: postgresql://kb_app:${KB_DB_PASSWORD:?set KB_DB_PASSWORD in .env}@127.0.0.1:5432/hefstai_kb
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-google/embeddinggemma-300m}
+      CHUNK_MAX_CHARS: ${CHUNK_MAX_CHARS:-1200}
+      CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-200}
+    volumes:
+      - ../kb:/kb:ro
+      - models:/models
+    mem_limit: 3g
+
+volumes:
+  models:
