@@ -1,15 +1,15 @@
 # Lab 2: Knowledge base, RAG and AI agent
 
-Status: in progress. Steps 1 and 2 (knowledge base and retrieval) are done and running on the VPS. Steps 3 and 4 (agent and hand-off) are built and tested, not deployed yet ([agent guide](lab-02-agent.md)).
+Status: done (December 2026). The knowledge base, retrieval and the support agent run on the VPS and answer in the Chatwoot widget; the agent was evaluated on 70 cases ([agent guide](lab-02-agent.md), [evaluation](lab-02-evaluation.md)).
 
 | Step | Status |
 |---|---|
 | 1. Knowledge base: 20 fictional help-center articles | Done |
 | 2. RAG: chunking, local embeddings, pgvector | Done, running on the VPS |
-| 3. Agent service: Chatwoot webhook, retrieval, cited answer | Built and tested; deployment pending ([details](lab-02-agent.md)) |
-| 4. Escalation to a human with a summary | Built and tested; deployment pending |
-| 5. Evaluation: accuracy, hallucinations, escalations | Retrieval question set started (40 questions) |
-| 6. README and runbook with costs and limitations | Partly done (this page) |
+| 3. Agent service: Chatwoot webhook, retrieval, cited answer | Done, live in the widget ([details](lab-02-agent.md)) |
+| 4. Escalation to a human with a summary | Done, live |
+| 5. Evaluation: accuracy, hallucinations, escalations | Done: 38/38 required hand-offs, 28/30 correct answers, 0/4 invented answers, USD 0.0095 per run ([results](lab-02-evaluation.md)) |
+| 6. README and runbook with costs and limitations | Done ([README](../README.md), [runbook](runbook.md)) |
 
 ## Problem
 
@@ -140,11 +140,11 @@ docker compose run --rm rag hefstai_rag.ingest
 docker compose run --rm rag hefstai_rag.search "quanto custa o plano pro?"
 ```
 
-## Limitations (so far)
+## Limitations
 
-- Pure vector search. Exact terms such as error codes (`E103`) or `429` may rank better with keyword or hybrid search; to be checked in the evaluation.
+- Pure vector search. In the evaluation, error-code questions (`E103`, `429`) still found the right article, but keyword or hybrid search would make exact terms safer.
 - The knowledge base is small (20 articles), so retrieval is easier than in a real help center.
-- English-only articles; Portuguese questions rely on the multilingual model.
+- English-only articles; Portuguese questions rely on the multilingual model and score lower (one Portuguese question in the evaluation was handed off for low confidence although the right article was found).
 - The embedding model adds about 1.5 GB of RAM while loaded.
 - `hefstai_kb` is not in the existing Chatwoot backup command (it can be rebuilt from the Markdown files).
 - Section-level ranking is weaker than article-level ranking (see the refund example above).
