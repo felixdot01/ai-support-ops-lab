@@ -25,6 +25,14 @@ def test_language_guess():
     assert guess_language("How much is the plan?") == "en"
 
 
+def test_guess_language_without_obvious_keywords():
+    assert guess_language("Qual a previsão do tempo amanhã em São Paulo?") == "pt"
+    assert guess_language("qual o horario de atendimento") == "pt"
+    assert guess_language("Can I get a refund for last month?") == "en"
+    assert guess_language("What is the weather in Sao Paulo tomorrow?") == "en"
+    assert guess_language("ok") == "en"
+
+
 def run(agent, text, cid=7):
     return asyncio.run(agent.handle(IncomingMessage(cid, 100, text)))
 

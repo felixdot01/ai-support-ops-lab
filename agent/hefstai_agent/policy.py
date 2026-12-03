@@ -14,7 +14,17 @@ HUMAN_REQUEST_PATTERNS = [
 ]
 _HUMAN_RE = re.compile("|".join(HUMAN_REQUEST_PATTERNS))
 
-PT_HINTS = re.compile(r"\b(nao|voce|voces|obrigad[oa]|quero|preciso|como|minha|meu|conta|ola|reembolso|senha|plano)\b")
+# Characters used in Portuguese but not in English, and common words of each language.
+PT_CHARS = re.compile(r"[ãõçâêôáéíóúà]")
+PT_WORDS = frozenset(
+    "nao voce voces obrigado obrigada quero preciso como minha meu conta ola reembolso senha plano planos "
+    "qual quais quanto quando onde porque por para pra com sem uma um uns umas do da dos das no na nos nas "
+    "em ao aos que eu ele ela tem tenho sao esta estou isso esse essa amanha hoje ontem fazer pode posso".split()
+)
+EN_WORDS = frozenset(
+    "the a an is are was were do does did can could would should i you my your we our it this that what "
+    "how when where why which for with without to of in on at from get have has need want please".split()
+)
 
 
 def normalize(text: str) -> str:
@@ -27,7 +37,14 @@ def asks_for_human(text: str) -> bool:
 
 
 def guess_language(text: str) -> str:
-    return "pt" if PT_HINTS.search(normalize(text)) else "en"
+    """Pick the hand-off language: Portuguese if the text has Portuguese-only characters
+    or more Portuguese than English common words, otherwise English."""
+    if PT_CHARS.search(text.lower()):
+        return "pt"
+    words = re.findall(r"[a-z]+", normalize(text))
+    pt = sum(w in PT_WORDS for w in words)
+    en = sum(w in EN_WORDS for w in words)
+    return "pt" if pt > en else "en"
 
 
 HANDOFF_MESSAGE = {
