@@ -140,7 +140,7 @@ Problems found and fixed during the test:
 | Custom rule "Block non-POST on Chatwoot webhook" | host `support.hefstai.com`, path `/hooks/chatwoot`, method not `POST` | Block | GET returns `403` from Cloudflare (was `405` from Caddy) |
 | Rate limiting rule "Rate limit Chatwoot webhook" (the one rule of the Free plan) | host `support.hefstai.com`, path `/hooks/chatwoot` | 20 requests per 10 seconds per IP, then Block for 10 seconds | 60 unsigned POSTs, 20 in parallel: 41 reached the agent (`401`), 19 got `429` |
 
-Cloudflare counts approximately: 25 sequential POSTs right after the rule was created were not blocked, and the burst above let 41 through before blocking. The agent's own limits stay the real cap; the edge rule only cuts floods early. Chatwoot's webhooks come from the VPS address, so a flood from that address would also delay real webhooks for 10 seconds; Chatwoot retries on 429.
+Cloudflare counts approximately: 25 sequential POSTs right after the rule was created were not blocked, and the burst above let 41 through before blocking. The agent's own limits stay the real cap; the edge rule only cuts floods early. Chatwoot's webhooks come from the VPS address, so a flood from that address would also block real webhooks for 10 seconds. Chatwoot retries a 429 up to 3 attempts, 3 seconds apart; if all fail it moves the conversation to the human queue, so a customer is never left with the bot.
 
 ## Limitations
 
