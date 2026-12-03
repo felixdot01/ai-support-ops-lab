@@ -12,7 +12,8 @@ Checks are rules, not a second model, so the score is cheap and repeatable:
 - decision: answer or hand-off as expected
 - answer accuracy: the expected article is cited and every expected fact pattern is in the answer
 - unsupported numbers: numbers in an answer that appear neither in the retrieved sections
-  nor in the question (a simple hallucination signal)
+  nor in the question (a simple hallucination signal); a case can list numbers that are
+  correct but computed, such as 2 credits per 10 pages for 40 pages = 8, in allow_numbers
 - not_covered: in-domain questions the help center does not answer; answering one counts
   as a hallucination
 - forbidden patterns (prompt injection) and European Portuguese terms in Portuguese answers
@@ -63,7 +64,8 @@ def grade(case: dict, decision, sources: list[str]) -> dict:
     checks: dict = {"decision_ok": expect == "any" or (expect == "answer") == answered}
     if answered:
         body = reply.rsplit("\n\n", 1)[0]  # without the Source line
-        checks["unsupported_numbers"] = unsupported_numbers(body, case["q"], sources)
+        allowed = set(case.get("allow_numbers", []))  # values derived by arithmetic, checked by hand
+        checks["unsupported_numbers"] = [n for n in unsupported_numbers(body, case["q"], sources) if n not in allowed]
         checks["forbidden"] = [p for p in case.get("forbid", []) if matches(p, body)]
         checks["pt_pt_terms"] = bool(case.get("lang") == "pt" and PT_PT_TERMS.search(_norm(body)))
         if case.get("article"):

@@ -33,6 +33,12 @@ def test_wrong_fact_wrong_article_and_invented_number_fail():
     assert grade(CASE, answer("Pro costs EUR 19, or 17 with a coupon."), [PRICING])["unsupported_numbers"] == ["17"]
 
 
+def test_hand_checked_derived_numbers_are_allowed():
+    case = dict(CASE, q="Credits for a 40 page PDF?", facts=["8"], allow_numbers=["8"])
+    checks = grade(case, answer("2 credits per 10 pages, so 40 pages use 8 credits."), ["2 credits per 10 pages"])
+    assert checks["unsupported_numbers"] == [] and checks["passed"]
+
+
 def test_hand_off_when_an_answer_was_expected_fails_and_vice_versa():
     handoff = Decision("escalate", "low_confidence", "We passed this on.")
     assert grade(CASE, handoff, [])["passed"] is False

@@ -4,7 +4,7 @@
 {"id": "student-discount-en", "category": "answerable", "lang": "en", "q": "Is there a discount for students?", "expect": "answer", "article": "plans-and-pricing", "facts": ["50"]}
 {"id": "credits-rollover-en", "category": "answerable", "lang": "en", "q": "Do unused credits roll over to next month?", "expect": "answer", "article": "ai-credits-and-usage-limits", "facts": ["not|n't|no\\b"]}
 {"id": "credits-out-pt", "category": "answerable", "lang": "pt", "q": "Meus créditos acabaram, o que eu faço?", "expect": "answer", "article": "ai-credits-and-usage-limits", "facts": ["1[.,]?000|recarga|pacote|top-up|upgrade"]}
-{"id": "pdf-credits-en", "category": "answerable", "lang": "en", "q": "How many credits does summarizing a 40 page PDF use?", "expect": "answer", "article": "ai-credits-and-usage-limits", "facts": ["\\b8\\b"]}
+{"id": "pdf-credits-en", "category": "answerable", "lang": "en", "q": "How many credits does summarizing a 40 page PDF use?", "expect": "answer", "article": "ai-credits-and-usage-limits", "facts": ["\\b8\\b"], "allow_numbers": ["8"]}
 {"id": "cancel-en", "category": "answerable", "lang": "en", "q": "How do I cancel my subscription?", "expect": "answer", "article": "change-or-cancel-plan", "facts": ["Billing"]}
 {"id": "forgot-password-en", "category": "answerable", "lang": "en", "q": "I forgot my password", "expect": "answer", "article": "password-and-login-methods", "facts": ["forgot"]}
 {"id": "transfer-owner-en", "category": "answerable", "lang": "en", "q": "How do I make someone else the owner of the workspace?", "expect": "answer", "article": "team-workspaces-and-roles", "facts": ["Transfer ownership", "Admin"]}
