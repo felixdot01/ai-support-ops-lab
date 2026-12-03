@@ -109,3 +109,9 @@ Main limitations: single messages without conversation history, in-memory limits
 ## Security
 
 No secrets, IP addresses or personal data are published here. The server IP appears as `<VPS_IP>`, and all secrets are placeholders (see [`.env.example`](.env.example)). The safe way to generate and store secrets, and a pre-publish checklist, are in [SECURITY.md](SECURITY.md).
+
+## Development Approach
+
+This project follows an AI-assisted development workflow, using AI coding agents to support implementation, documentation, testing, and troubleshooting.
+
+Architectural decisions, code review, validation, and final integration remain under human oversight.
