@@ -1,0 +1,102 @@
+"""HTTP entry point. Only POST /hooks/chatwoot is meant to be reachable through Caddy."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+
+from fastapi import FastAPI, Request, Response
+
+from .security import SeenKeys, verify_signature
+from .service import SupportAgent, parse_event
+
+log = logging.getLogger("hefstai_agent")
+
+
+def create_app(agent: SupportAgent) -> FastAPI:
+    s = agent.s
+    queue: asyncio.Queue = asyncio.Queue(maxsize=s.queue_size)
+    seen = SeenKeys()
+
+    async def worker() -> None:
+        while True:
+            msg = await queue.get()
+            try:
+                await agent.handle(msg)
+            except Exception as e:
+                log.error(json.dumps({"worker_error": type(e).__name__, "conversation": msg.conversation_id}))
+            finally:
+                queue.task_done()
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        task = asyncio.create_task(worker())
+        yield
+        task.cancel()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.queue = queue
+
+    @app.post("/hooks/chatwoot")
+    async def chatwoot_hook(request: Request) -> Response:
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > s.max_body_bytes:
+            return Response(status_code=413)
+        body = await request.body()
+        if len(body) > s.max_body_bytes:
+            return Response(status_code=413)
+        if not verify_signature(
+            s.chatwoot_webhook_secret, body,
+            request.headers.get("x-chatwoot-timestamp"), request.headers.get("x-chatwoot-signature"),
+            s.signature_tolerance_seconds,
+        ):
+            log.warning(json.dumps({"rejected": "bad_signature"}))
+            return Response(status_code=401)
+        try:
+            payload = json.loads(body)
+        except ValueError:
+            return Response(status_code=400)
+        msg = parse_event(payload) if isinstance(payload, dict) else None
+        if msg is None:
+            return Response(status_code=204)
+        if seen.seen_before(f"message:{msg.message_id}"):
+            return Response(status_code=204)
+        try:
+            queue.put_nowait(msg)
+        except asyncio.QueueFull:
+            return Response(status_code=429)  # Chatwoot retries 429
+        return Response(status_code=202)
+
+    @app.get("/healthz")
+    async def healthz() -> dict:
+        return {"status": "ok", "queued": queue.qsize()}
+
+    return app
+
+
+def build_app() -> FastAPI:
+    """Production wiring, used by uvicorn: `uvicorn hefstai_agent.app:build_app --factory`."""
+    from hefstai_rag.search import retrieve
+
+    from .chatwoot import ChatwootClient
+    from .config import load_settings
+    from .llm import Answerer
+
+    import os
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if not os.environ.get("KB_DATABASE_URL") and os.environ.get("KB_DB_PASSWORD"):
+        # same least-privilege role as the indexer (rag/.env); read-only use here
+        os.environ["KB_DATABASE_URL"] = (
+            f"postgresql://kb_app:{os.environ['KB_DB_PASSWORD']}@127.0.0.1:5432/hefstai_kb"
+        )
+    s = load_settings()
+    retrieve("warm-up", 1)  # load the embedding model before the first customer message
+    agent = SupportAgent(
+        s,
+        retrieve,
+        Answerer(s.answer_model, s.max_tokens, s.effort),
+        ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
+    )
+    return create_app(agent)
