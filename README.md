@@ -20,6 +20,29 @@ flowchart LR
     A[Support agent] -->|HTTPS| CF
 ```
 
+## Architecture (Lab 2, in progress)
+
+Solid lines are running or built; dashed lines are planned (agent service, Lab 2 steps 3 and 4).
+
+```mermaid
+flowchart LR
+    C[Customer<br/>website widget] -->|HTTPS| CF[Cloudflare]
+    CF --> CD[Caddy 2]
+    subgraph VPS[VPS, Docker]
+        CD --> CW[Chatwoot<br/>Rails + Sidekiq]
+        CW --- PG[(Postgres + pgvector)]
+        PG --- DB1[(chatwoot_production)]
+        PG --- DB2[(hefstai_kb<br/>role kb_app)]
+        KB[kb/articles/*.md] -->|chunk + local embeddings| ING[RAG indexer<br/>fastembed]
+        ING -->|vectors| DB2
+        CW -.->|webhook: new message| AG[Agent service]
+        AG -.->|retrieve top-k sections| DB2
+        AG -.->|answer with cited source<br/>or hand off to a human with a summary| CW
+    end
+    AG -.->|HTTPS, API key from .env| LLM[Anthropic API]
+    H[Human agent] -->|HTTPS| CF
+```
+
 ## Stack
 
 | Layer | Choice |
