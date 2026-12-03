@@ -129,6 +129,23 @@ Daily spend from the logs (approximate):
 docker compose logs --since 24h agent | grep -o '"cost_usd": [0-9.e-]*' | awk '{s+=$2} END {printf "USD %.4f\n", s}'
 ```
 
+### Turn the bot off quickly
+
+- In Chatwoot: **Settings > Inboxes > Hefstai Lab Support > Bot Configuration**, remove the bot. New conversations go straight to the human team.
+- Or stop the service: `docker compose down`. Chatwoot's webhook call then fails (429 and 500 are retried up to 3 times) and Chatwoot moves the conversation to the human queue (*open*), so no customer is left with a silent bot.
+- Remove the public route: `cd ~/lab/caddy && cat Caddyfile.bak-lab2 > Caddyfile && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile` (`cat >` keeps the file that is mounted into the container).
+
+### Evaluate after a change
+
+After changing the prompt, the model, `MIN_SIMILARITY`, the retrieval or the articles, run the evaluation and compare with [the last results](lab-02-evaluation.md#results-first-run-december-2026):
+
+```bash
+docker compose build
+docker compose run --rm agent python -m hefstai_agent.evaluate --show-failures 2>&1 | grep -v -i "http request"
+```
+
+About 3 to 5 minutes and USD 0.01 per run (capped at USD 0.25). Only ids and checks are printed; failed answers are cut to 300 characters.
+
 ### Rotate the Anthropic API key (before it expires)
 
 1. Create a new key in the Anthropic Console (same workspace, spend limit still set).
@@ -146,3 +163,6 @@ The same steps rotate `CHATWOOT_BOT_TOKEN` (reset it on the bot in Chatwoot) and
 | `model_api_status_401` | API key wrong or expired: rotate it |
 | `model_api_status_400` with a model error | `ANSWER_MODEL` id |
 | `daily_budget_reached` | Expected after `DAILY_BUDGET_USD`; resets at 00:00 UTC |
+| Replies never arrive, logs show `chatwoot_error` | Chatwoot forces HTTPS: `CHATWOOT_BASE_URL` must be the loopback URL (`http://127.0.0.1:3000`), where the agent adds `X-Forwarded-Proto: https` |
+| Conversations move to *open* with a Chatwoot note that the bot failed, and no bot reply | The webhook failed (agent down, error response or Cloudflare 429) and Chatwoot handed the conversation to the team; check `docker compose ps`, the agent logs and the Cloudflare security events |
+| Hand-off message in the wrong language | Language comes from the customer's text; very short messages ("ok") default to English |
