@@ -1,0 +1,12 @@
+# Add inside the support.hefstai.com { ... } block, before the final `handle { ... }`.
+# Only POST, at most 64 KB, forwarded to the agent on the loopback interface.
+handle /hooks/chatwoot {
+    @post method POST
+    handle @post {
+        request_body {
+            max_size 64KB
+        }
+        reverse_proxy 127.0.0.1:8100
+    }
+    respond 405
+}
