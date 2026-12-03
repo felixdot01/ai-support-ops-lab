@@ -110,3 +110,39 @@ docker compose exec -T postgres pg_dump -U postgres hefstai_kb | gzip > ~/backup
 | `has dimension 384 but the model gives 768` | The model changed: run `ingest --rebuild` |
 | Model download fails | Set `EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-mpnet-base-v2` in `.env`, then `ingest --rebuild` |
 | Container killed (exit code 137) | Out of memory: check `free -m`; the container is capped at 3 GB |
+
+## Support agent (Lab 2)
+
+Run from `~/lab/ai-support-ops-lab/agent`.
+
+```bash
+docker compose up -d                 # start
+docker compose ps                    # health: "healthy" after the model loads (about a minute)
+docker compose logs --tail=50 agent  # one JSON line per message: reason, similarity, tokens, cost_usd
+docker compose restart agent         # after changing .env
+docker compose down                  # stop; conversations stay with the human team
+```
+
+Daily spend from the logs (approximate):
+
+```bash
+docker compose logs --since 24h agent | grep -o '"cost_usd": [0-9.e-]*' | awk '{s+=$2} END {printf "USD %.4f\n", s}'
+```
+
+### Rotate the Anthropic API key (before it expires)
+
+1. Create a new key in the Anthropic Console (same workspace, spend limit still set).
+2. `bash scripts/set-secret.sh ANTHROPIC_API_KEY` and paste the new key.
+3. `docker compose up -d --force-recreate agent` and send a test message in the widget.
+4. Delete the old key in the Console.
+
+The same steps rotate `CHATWOOT_BOT_TOKEN` (reset it on the bot in Chatwoot) and `CHATWOOT_WEBHOOK_SECRET`.
+
+| Symptom | Check |
+|---|---|
+| Every webhook gets 401 in the logs (`bad_signature`) | Secret in `.env` matches the bot's secret; server clock (`timedatectl`); Chatwoot version signs bot webhooks |
+| Bot never answers, no log lines | Bot connected to the inbox; webhook URL; Caddy route; Cloudflare rules not blocking POST |
+| Every message handed off with `low_confidence` | `MIN_SIMILARITY` too high: run `calibrate` again |
+| `model_api_status_401` | API key wrong or expired: rotate it |
+| `model_api_status_400` with a model error | `ANSWER_MODEL` id |
+| `daily_budget_reached` | Expected after `DAILY_BUDGET_USD`; resets at 00:00 UTC |

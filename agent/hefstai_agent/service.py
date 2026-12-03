@@ -1,0 +1,126 @@
+"""Core flow for one customer message: limits, retrieval, Claude, policy, reply or hand-off."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass
+
+from .config import Settings
+from .limits import DailyBudget, SlidingWindowLimiter
+from .llm import Answerer
+from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language
+
+log = logging.getLogger("hefstai_agent")
+
+
+@dataclass
+class IncomingMessage:
+    conversation_id: int
+    message_id: int
+    text: str
+
+
+def parse_event(payload: dict) -> IncomingMessage | None:
+    """Return the customer message to handle, or None for events the bot ignores."""
+    if payload.get("event") != "message_created":
+        return None
+    if payload.get("message_type") != "incoming" or payload.get("private"):
+        return None
+    conversation = payload.get("conversation") or {}
+    if conversation.get("status") != "pending":
+        return None  # a human already owns the conversation
+    try:
+        return IncomingMessage(int(conversation["id"]), int(payload["id"]), str(payload.get("content") or ""))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+class SupportAgent:
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot):
+        self.s = settings
+        self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
+        self.answerer = answerer
+        self.chatwoot = chatwoot
+        self.per_conversation = SlidingWindowLimiter(settings.max_replies_per_conversation_per_hour)
+        self.global_limit = SlidingWindowLimiter(settings.max_replies_per_hour)
+        self.budget = DailyBudget(settings.daily_budget_usd, settings.price_input_per_mtok, settings.price_output_per_mtok)
+
+    async def decide(self, msg: IncomingMessage) -> tuple[Decision, str, dict]:
+        """Return the decision, the private hand-off note and log fields. No side effects on Chatwoot."""
+        lang = guess_language(msg.text)
+        info: dict = {"conversation": msg.conversation_id, "message": msg.message_id}
+        text = msg.text.strip()
+
+        def escalate(reason: str, summary: str = "", titles: list[str] | None = None) -> tuple[Decision, str, dict]:
+            note = handoff_note(reason, summary, text, titles or [])
+            info["reason"] = reason
+            return Decision("escalate", reason, HANDOFF_MESSAGE.get(lang, HANDOFF_MESSAGE["en"])), note, info
+
+        if not text:
+            return escalate("no_text")
+        if asks_for_human(text):
+            return escalate("human_requested")
+        if not self.per_conversation.allow(str(msg.conversation_id)) or not self.global_limit.allow("all"):
+            return escalate("rate_limited")
+        if self.budget.exhausted():
+            return escalate("daily_budget_reached")
+
+        hits = await asyncio.to_thread(self.retrieve, text[:2000], self.s.retrieval_k)
+        titles = [f"{h.title} > {h.heading}" for h in hits[:3]]
+        top = hits[0].similarity if hits else 0.0
+        info["top_similarity"] = round(top, 3)
+        if not hits or top < self.s.min_similarity:
+            return escalate("low_confidence", titles=titles)
+        if hits[0].sensitive:
+            return escalate("sensitive_topic", titles=titles)
+
+        outcome = await self.answerer.answer(text[:2000], hits)
+        cost = self.budget.record(outcome.input_tokens, outcome.output_tokens)
+        info.update(input_tokens=outcome.input_tokens, output_tokens=outcome.output_tokens, cost_usd=round(cost, 6))
+        r = outcome.result
+        if r is None:
+            return escalate(f"model_{outcome.error}", titles=titles)
+        if r.language in ("en", "pt"):
+            lang = r.language
+        by_id = {h.article_id: h for h in hits}
+        cited = [a for a in dict.fromkeys(r.cited_article_ids) if a in by_id]
+        if r.needs_human:
+            return escalate("model_needs_human", r.handoff_summary, titles)
+        if r.is_complaint:
+            return escalate("complaint", r.handoff_summary, titles)
+        if not r.grounded or not r.answer.strip() or not cited:
+            return escalate("not_grounded", r.handoff_summary, titles)
+        if any(by_id[a].sensitive for a in cited):
+            return escalate("sensitive_topic", r.handoff_summary, titles)
+
+        sources = ", ".join(dict.fromkeys(by_id[a].title for a in cited))
+        reply = f"{r.answer.strip()}\n\n{SOURCE_LABEL.get(lang, 'Source')}: {sources}"
+        info["reason"] = "answered"
+        info["cited"] = cited
+        return Decision("answer", "answered", reply, cited), "", info
+
+    async def handle(self, msg: IncomingMessage) -> Decision:
+        started = time.monotonic()
+        decision, note, info = await self.decide(msg)
+        try:
+            await self.chatwoot.send_message(msg.conversation_id, decision.reply)
+            if decision.action == "escalate":
+                await self.chatwoot.send_message(msg.conversation_id, note, private=True)
+                await self.chatwoot.hand_off(msg.conversation_id)
+        except Exception as e:  # network or API error: log without content and move on
+            info["chatwoot_error"] = type(e).__name__
+        info.update(action=decision.action, ms=int(1000 * (time.monotonic() - started)))
+        log.info(json.dumps(info))  # ids, decision and usage only; no message text
+        return decision
+
+
+def handoff_note(reason: str, summary: str, text: str, titles: list[str]) -> str:
+    lines = [f"Bot hand-off. Reason: {reason.replace('_', ' ')}."]
+    if summary:
+        lines.append(f"Summary: {summary}")
+    lines.append(f"Last customer message: {text[:300]}{'...' if len(text) > 300 else ''}")
+    if titles:
+        lines.append("Closest help-center sections: " + "; ".join(titles))
+    return "\n".join(lines)

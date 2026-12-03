@@ -22,7 +22,7 @@ flowchart LR
 
 ## Architecture (Lab 2, in progress)
 
-Solid lines are running or built; dashed lines are planned (agent service, Lab 2 steps 3 and 4).
+Solid lines are running; dashed lines are built but not deployed yet (agent service, Lab 2 steps 3 and 4; [details](docs/lab-02-agent.md)).
 
 ```mermaid
 flowchart LR
@@ -64,13 +64,13 @@ flowchart LR
 | Cloudflare Free | EUR 0 |
 | Chatwoot (self-hosted community edition) | EUR 0 |
 | Embeddings (local model, Lab 2) | EUR 0 |
-| LLM APIs (from Lab 2) | to be measured, budget cap EUR 3 to 4 |
+| LLM API (Claude Haiku 5.5, Lab 2) | estimated under USD 1 at lab volume; daily cap USD 0.50 and a monthly Console limit |
 | **Target total** | **EUR 10 to 15** |
 
 ## Lab status
 
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
-- [ ] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): knowledge base and retrieval built; agent next
+- [ ] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): knowledge base and retrieval running; agent built, deployment next
 - [ ] Later labs: automation, observability, evaluation, model comparison
 - [ ] Portfolio packaging
 
@@ -80,9 +80,11 @@ Open items in Lab 1: automated backups and an offsite backup copy.
 
 - [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
+- [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
+- [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security

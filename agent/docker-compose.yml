@@ -1,0 +1,41 @@
+# Support agent. From this directory:
+#   docker compose build
+#   docker compose run --rm agent python -m pytest -q
+#   docker compose run --rm agent python -m hefstai_agent.calibrate
+#   docker compose up -d
+services:
+  agent:
+    build:
+      context: ..
+      dockerfile: agent/Dockerfile
+    image: hefstai-agent:local
+    # listens on 127.0.0.1:8100 only; Caddy forwards POST /hooks/chatwoot to it
+    network_mode: host
+    env_file:
+      - ../rag/.env   # KB_DB_PASSWORD, EMBEDDING_MODEL (same index settings as the indexer)
+      - .env          # ANTHROPIC_API_KEY, CHATWOOT_* (see .env.example)
+    volumes:
+      - rag_models:/models   # embedding model already downloaded by the indexer
+    restart: unless-stopped
+    # hardening
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+
+volumes:
+  rag_models:
+    external: true
