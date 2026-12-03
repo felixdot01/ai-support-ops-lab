@@ -5,10 +5,9 @@ services:
     # host network so Caddy can reach Chatwoot on 127.0.0.1:3000
     network_mode: host
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      # static widget test page; not committed (it embeds the Chatwoot website token)
+      - ./site:/srv
       - caddy_data:/data
-      - caddy_config:/config
-
 volumes:
   caddy_data:
-  caddy_config:

@@ -1,14 +1,12 @@
 # Reverse proxy for the Chatwoot helpdesk.
 # Cloudflare (SSL mode Full) terminates public TLS; Caddy uses an internal certificate.
 support.hefstai.com {
-	tls internal
-	encode gzip
-	reverse_proxy 127.0.0.1:3000
+    tls internal
+    handle /widget-test.html {
+        root * /srv
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
 }
-
-# Static test page for the Chatwoot website widget (example; mount the folder in docker-compose.yml).
-# <WIDGET_TEST_HOST> {
-# 	tls internal
-# 	root * /srv/widget-test
-# 	file_server
-# }

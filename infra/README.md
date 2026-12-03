@@ -5,13 +5,22 @@ Sanitized reference copies of the server configuration. Secrets live only in `.e
 | File | Server path | Notes |
 |---|---|---|
 | [`chatwoot/docker-compose.yaml`](chatwoot/docker-compose.yaml) | `~/lab/chatwoot/docker-compose.yaml` | Chatwoot's official `docker-compose.production.yaml`, saved as `docker-compose.yaml` so `docker compose` finds it, with one change: `POSTGRES_PASSWORD=${POSTGRES_PASSWORD}` (see the troubleshooting case in [Lab 1](../docs/lab-01-infrastructure.md)). All ports bound to `127.0.0.1` |
-| [`caddy/Caddyfile`](caddy/Caddyfile) | Caddy directory | `tls internal`, proxy to `127.0.0.1:3000` |
-| [`caddy/docker-compose.yml`](caddy/docker-compose.yml) | Caddy directory | Caddy 2 with `network_mode: host` |
+| [`caddy/Caddyfile`](caddy/Caddyfile) | `~/lab/caddy/Caddyfile` | `tls internal`; serves `/widget-test.html` from `/srv`, proxies everything else to `127.0.0.1:3000` |
+| [`caddy/docker-compose.yaml`](caddy/docker-compose.yaml) | `~/lab/caddy/docker-compose.yaml` | Caddy 2 with `network_mode: host` |
 
-These files were rebuilt from the Lab 1 notes and the upstream Chatwoot file, not copied from the server. Before relying on them, compare with the live files and update this folder if they differ (never commit `.env`, and do not paste the output of `docker compose config`, which expands secrets):
+These files were first rebuilt from the Lab 1 notes and the upstream Chatwoot file, then compared with the live files on the server with `diff` (output reviewed with IP addresses and secret values masked) and corrected to match. Remaining differences are comments only. To check again (never commit `.env`, and do not paste the output of `docker compose config`, which expands secrets):
 
 ```bash
 diff ~/lab/chatwoot/docker-compose.yaml ~/lab/ai-support-ops-lab/infra/chatwoot/docker-compose.yaml
+diff ~/lab/caddy/Caddyfile ~/lab/ai-support-ops-lab/infra/caddy/Caddyfile
+diff ~/lab/caddy/docker-compose.yaml ~/lab/ai-support-ops-lab/infra/caddy/docker-compose.yaml
 ```
+
+Not committed: `~/lab/caddy/site/widget-test.html`, because the Chatwoot widget snippet in it contains the website token.
+
+## Possible hardening (not applied)
+
+- Mount the Caddyfile read-only (`./Caddyfile:/etc/caddy/Caddyfile:ro`) and `./site:/srv:ro`
+- Add a `caddy_config:/config` volume so Caddy's autosaved config survives container recreation
 
 Known gap: the Chatwoot image uses the unpinned `:latest` tag. Pinning a version is planned.
