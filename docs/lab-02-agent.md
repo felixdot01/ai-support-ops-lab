@@ -1,6 +1,6 @@
 # Lab 2, steps 3 and 4: Support agent and human hand-off
 
-Status: deployed on the VPS and tested from the widget (December 2026); Cloudflare edge rules still to add. Part of [Lab 2](lab-02-knowledge-base-rag.md).
+Status: deployed on the VPS behind Cloudflare edge rules and tested from the widget (December 2026). Part of [Lab 2](lab-02-knowledge-base-rag.md).
 
 ## Problem
 
@@ -132,6 +132,15 @@ Problems found and fixed during the test:
 - Chatwoot runs with forced HTTPS and answered the agent's loopback calls with a redirect, so the first reply was not delivered. The agent now sends `X-Forwarded-Proto: https` on loopback calls and never follows redirects.
 - The weather question got the English hand-off message because language detection relied on a few keywords. It now uses Portuguese-only characters and a count of common words.
 - The first answer used European Portuguese terms; the instructions now ask for Brazilian Portuguese.
+
+## Edge rules (Cloudflare)
+
+| Rule | Expression | Action | Check from the VPS |
+|---|---|---|---|
+| Custom rule "Block non-POST on Chatwoot webhook" | host `support.hefstai.com`, path `/hooks/chatwoot`, method not `POST` | Block | GET returns `403` from Cloudflare (was `405` from Caddy) |
+| Rate limiting rule "Rate limit Chatwoot webhook" (the one rule of the Free plan) | host `support.hefstai.com`, path `/hooks/chatwoot` | 20 requests per 10 seconds per IP, then Block for 10 seconds | 60 unsigned POSTs, 20 in parallel: 41 reached the agent (`401`), 19 got `429` |
+
+Cloudflare counts approximately: 25 sequential POSTs right after the rule was created were not blocked, and the burst above let 41 through before blocking. The agent's own limits stay the real cap; the edge rule only cuts floods early. Chatwoot's webhooks come from the VPS address, so a flood from that address would also delay real webhooks for 10 seconds; Chatwoot retries on 429.
 
 ## Limitations
 
