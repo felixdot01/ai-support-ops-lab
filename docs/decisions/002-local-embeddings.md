@@ -1,6 +1,6 @@
 # Decision 002: Local embeddings and pgvector in the existing Postgres
 
-Status: accepted (Lab 2), model choice to be confirmed by the comparison run on the VPS
+Status: accepted (Lab 2), model choice confirmed on the VPS
 
 ## Context
 
@@ -30,4 +30,4 @@ The AI agent needs to find the right help-center section for a customer question
 - About 1.5 GB of extra RAM while the model is loaded. The container is capped at 3 GB.
 - A model change means re-embedding everything (`ingest --rebuild`); the code refuses to mix vector sizes.
 - The Chatwoot `pg_dump` backup does not include `hefstai_kb`; it needs its own dump (it can also be rebuilt from the Markdown files at any time).
-- The model choice is checked with `compare_models` on the VPS (40 English and Portuguese questions) before step 3. If the fallback scores better or the download fails, switch `EMBEDDING_MODEL`.
+- Confirmed on the VPS with `compare_models` (40 English and Portuguese questions): `embeddinggemma-300m` ranked the right article first for 39 of 40 questions (all 16 in Portuguese) against 34 of 40 for the fallback, and used 1.2 GB of memory against 1.9 GB. Details in [Lab 2](../lab-02-knowledge-base-rag.md#results-on-the-vps).

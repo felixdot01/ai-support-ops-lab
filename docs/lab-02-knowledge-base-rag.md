@@ -1,11 +1,11 @@
 # Lab 2: Knowledge base, RAG and AI agent
 
-Status: in progress. Steps 1 and 2 (knowledge base and retrieval) built and tested in a local Docker environment; deployment on the VPS next. Steps 3 to 6 not started.
+Status: in progress. Steps 1 and 2 (knowledge base and retrieval) are done and running on the VPS. Steps 3 to 6 not started.
 
 | Step | Status |
 |---|---|
 | 1. Knowledge base: 20 fictional help-center articles | Done |
-| 2. RAG: chunking, local embeddings, pgvector | Built and tested locally; VPS deployment pending |
+| 2. RAG: chunking, local embeddings, pgvector | Done, running on the VPS |
 | 3. Agent service: Chatwoot webhook, retrieval, cited answer | Not started (needs an Anthropic API key) |
 | 4. Escalation to a human with a summary | Not started |
 | 5. Evaluation: accuracy, hallucinations, escalations | Retrieval question set started (40 questions) |
@@ -91,7 +91,35 @@ Database `hefstai_kb` (owner `kb_app`) in the Chatwoot Postgres container:
 | `create-kb-database.sh` run twice | Idempotent |
 | Docker image build and `ingest --dry-run` in the container | 20 articles, 113 chunks |
 
-The end-to-end test uses a fake bag-of-words embedder so it runs without downloading a model. Retrieval quality with the real model is measured on the VPS with `compare_models` (40 questions, 24 English and 16 Portuguese, in [`rag/eval/retrieval_queries.jsonl`](../rag/eval/retrieval_queries.jsonl)). Results will be added here.
+The end-to-end test uses a fake bag-of-words embedder so it runs without downloading a model. Retrieval quality with the real model is measured on the VPS with `compare_models` (40 questions, 24 English and 16 Portuguese, in [`rag/eval/retrieval_queries.jsonl`](../rag/eval/retrieval_queries.jsonl)). Results are in [Results on the VPS](#results-on-the-vps).
+
+## Results on the VPS
+
+Measured on the Hostinger KVM 2 (2 vCPU, no GPU) with `compare_models`, article-level retrieval over 113 chunks:
+
+| | `embeddinggemma-300m` (chosen) | `paraphrase-multilingual-mpnet-base-v2` (fallback) |
+|---|---|---|
+| Right article ranked 1st, all 40 questions | **39 (98%)** | 34 (85%) |
+| Right article in the top 3 | **40 (100%)** | 39 (98%) |
+| English, ranked 1st | 23 of 24 | 21 of 24 |
+| Portuguese, ranked 1st | **16 of 16** | 13 of 16 |
+| Peak memory | **1,160 MB** | 1,918 MB |
+| Model load / indexing 113 chunks | 34 s / 24 s | 39 s / 21 s |
+| Time per query | 29 ms | 18 ms |
+| Download size | 1.26 GB | 1.13 GB |
+
+The only `embeddinggemma` miss was "Do viewers count as paid seats?", which ranked `team-workspaces-and-roles` third, behind plan and pricing articles that also talk about seats. The fallback missed five more, mostly Portuguese questions and refund questions that it sent to the billing article.
+
+Full ingest on the VPS: 20 articles, 113 chunks, 19.5 s.
+
+### What a real search showed
+
+`search -k 3 "quero meu dinheiro de volta, assinei há 5 dias"` returned three sections of the right article (`Refund policy`, all flagged `[sensitive]`), but not the section that answers the question best (`14-day refund on your first payment`). Cosine similarities were only 0.36 to 0.39.
+
+Lessons for step 3:
+
+- Article-level hit rate is high; **section-level** ranking is weaker. The agent should retrieve about 5 sections, not 3.
+- Similarity values from this model are low in absolute terms, so a fixed threshold such as 0.5 would mark everything as low confidence. The confidence threshold for escalation must be calibrated on the evaluation set (step 5), not guessed.
 
 ## Deployment on the VPS
 
@@ -119,4 +147,5 @@ docker compose run --rm rag hefstai_rag.search "quanto custa o plano pro?"
 - English-only articles; Portuguese questions rely on the multilingual model.
 - The embedding model adds about 1.5 GB of RAM while loaded.
 - `hefstai_kb` is not in the existing Chatwoot backup command (it can be rebuilt from the Markdown files).
-- The model comparison could not run in the build environment (model downloads blocked there); it runs on the VPS.
+- Section-level ranking is weaker than article-level ranking (see the refund example above).
+- The retrieval question set was written by the same author as the articles, so it is easier than real customer questions.
