@@ -90,6 +90,15 @@ Three messages sent from the Chatwoot widget, each in a new conversation, with t
 
 The third result is what led to the SLA hand-off rule above: the conversation was prioritised but nobody was called. With the rule, an answered conversation at SLA risk is opened for the team.
 
+### Problems found during the live test
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The blocked-customer message got no reply and no hand-off after the SLA rule was deployed (log: `worker_error: ValidationError`, twice) | The answer call returned a reply that did not match the schema, and the error escaped to the worker, which only logged it. This weakness dated from Lab 2 | A validation error became an outcome handled like other model errors (hand-off to a person), and `handle()` now hands off on any unexpected error, logging only the error type |
+| The same message then ended in a hand-off with the reason "model invalid output" | The answer was most likely cut off at the 1024 token limit (Haiku 5.5 thinks before answering and the login answer is long) | `ANSWER_MAX_TOKENS` raised to 2048. The same message was then answered and, because the SLA was at risk, the conversation was also opened for the team with team Account, high priority and the labels |
+
+The cut-off is the most likely cause, not a proven one: the exact reply was not captured, and the token limit was the only change between the failing and the working run.
+
 ## Limitations
 
 - **Tried live on three messages only.** The widget test above covers one answered, one handed-off and one blocked-customer case, not a volume of real conversations.

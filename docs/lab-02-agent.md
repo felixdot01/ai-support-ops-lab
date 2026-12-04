@@ -61,7 +61,7 @@ The private note for the human agent contains the reason, Claude's one-line summ
 | Least privilege | Chatwoot agent-bot token (not an admin token); database role `kb_app` |
 | Secrets | only in `agent/.env` (mode 600), entered with `scripts/set-secret.sh` (hidden input, never in argv or history) |
 | Prompt injection | customer text is wrapped as data; the model may only use the retrieved sections; output is a fixed schema; citations are checked against what was retrieved |
-| Cost | Haiku, `max_tokens` 1024, effort `low`, per-conversation and global rate limits, daily spend cap, plus a monthly limit in the Anthropic Console |
+| Cost | Haiku, `max_tokens` 2048, effort `low`, per-conversation and global rate limits, daily spend cap, plus a monthly limit in the Anthropic Console |
 | Container | non-root, read-only filesystem, all Linux capabilities dropped, `no-new-privileges`, 2 GB / 1 CPU / 128 processes |
 | Logs | ids, decision, similarity, tokens and cost; never the message text |
 
