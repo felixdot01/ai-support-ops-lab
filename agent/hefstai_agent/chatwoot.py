@@ -41,5 +41,24 @@ class ChatwootClient:
         r = await self.http.post(f"{self.base}/{conversation_id}/toggle_status", json={"status": "open"})
         r.raise_for_status()
 
+    async def get_labels(self, conversation_id: int) -> list[str]:
+        r = await self.http.get(f"{self.base}/{conversation_id}/labels")
+        r.raise_for_status()
+        return list(r.json().get("payload") or [])
+
+    async def add_labels(self, conversation_id: int, labels: list[str]) -> None:
+        """Chatwoot replaces the whole label list on POST, so read the current labels and merge first."""
+        merged = sorted(set(await self.get_labels(conversation_id)) | set(labels))
+        r = await self.http.post(f"{self.base}/{conversation_id}/labels", json={"labels": merged})
+        r.raise_for_status()
+
+    async def set_priority(self, conversation_id: int, priority: str) -> None:
+        r = await self.http.post(f"{self.base}/{conversation_id}/toggle_priority", json={"priority": priority})
+        r.raise_for_status()
+
+    async def assign_team(self, conversation_id: int, team_id: int) -> None:
+        r = await self.http.post(f"{self.base}/{conversation_id}/assignments", json={"team_id": team_id})
+        r.raise_for_status()
+
     async def aclose(self) -> None:
         await self.http.aclose()

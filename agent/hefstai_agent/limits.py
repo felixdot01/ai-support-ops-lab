@@ -46,6 +46,11 @@ class DailyBudget:
         self._roll()
         return self.spent >= self.budget
 
+    def record_usd(self, cost: float) -> None:
+        """Add a cost computed with another model's prices (the triage call)."""
+        self._roll()
+        self.spent += cost
+
     def record(self, input_tokens: int, output_tokens: int) -> float:
         self._roll()
         cost = (input_tokens * self.price_in + output_tokens * self.price_out) / 1_000_000
