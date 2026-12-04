@@ -26,7 +26,7 @@ class Settings:
     # Triage and routing (off by default; team ids empty = the team is not assigned)
     triage_enabled: bool = False
     triage_model: str = "claude-haiku-5-5"
-    triage_max_tokens: int = 300
+    triage_max_tokens: int = 1024
     triage_timeout_seconds: float = 8.0
     triage_price_input_per_mtok: float = 0.10
     triage_price_output_per_mtok: float = 0.50
@@ -68,7 +68,7 @@ def load_settings() -> Settings:
         effort=env("ANSWER_EFFORT", "low"),
         triage_enabled=env("TRIAGE_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
         triage_model=env("TRIAGE_MODEL", "claude-haiku-5-5"),
-        triage_max_tokens=int(env("TRIAGE_MAX_TOKENS", "300")),
+        triage_max_tokens=int(env("TRIAGE_MAX_TOKENS", "1024")),
         triage_timeout_seconds=float(env("TRIAGE_TIMEOUT_SECONDS", "8")),
         triage_price_input_per_mtok=float(env("TRIAGE_PRICE_INPUT_PER_MTOK", "0.10")),
         triage_price_output_per_mtok=float(env("TRIAGE_PRICE_OUTPUT_PER_MTOK", "0.50")),

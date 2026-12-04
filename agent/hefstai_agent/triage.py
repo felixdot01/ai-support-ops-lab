@@ -53,7 +53,7 @@ def build_user_content(text: str) -> str:
 
 
 class Triager:
-    def __init__(self, model: str, max_tokens: int = 300, effort: str = "low",
+    def __init__(self, model: str, max_tokens: int = 1024, effort: str = "low",
                  client: anthropic.AsyncAnthropic | None = None):
         self.model = model
         self.max_tokens = max_tokens
