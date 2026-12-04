@@ -111,8 +111,10 @@ class SupportAgent:
             await self.chatwoot.send_message(msg.conversation_id, decision.reply)
             if decision.action == "escalate":
                 await self.chatwoot.send_message(msg.conversation_id, note, private=True)
-            await self.triage_and_route(msg, decision, info)
-            if decision.action == "escalate":
+            sla_risk = await self.triage_and_route(msg, decision, info)
+            if decision.action == "escalate" or sla_risk:
+                # an answered conversation at SLA risk also goes to people, who see it labelled and prioritised
+                info["sla_handoff"] = decision.action != "escalate"
                 await self.chatwoot.hand_off(msg.conversation_id)
         except Exception as e:  # network or API error: log without content and move on
             info["chatwoot_error"] = type(e).__name__
@@ -120,25 +122,26 @@ class SupportAgent:
         log.info(json.dumps(info))  # ids, decision and usage only; no message text
         return decision
 
-    async def triage_and_route(self, msg: IncomingMessage, decision: Decision, info: dict) -> None:
+    async def triage_and_route(self, msg: IncomingMessage, decision: Decision, info: dict) -> bool:
         """Classify the message and apply labels, priority, team and note. Never raises: a failure here
-        must not stop the reply or the hand-off. Each Chatwoot action is isolated from the others."""
+        must not stop the reply or the hand-off. Each Chatwoot action is isolated from the others.
+        Returns True when the SLA is at risk, so the caller can hand the conversation to a person."""
         text = msg.text.strip()
         if (self.triager is None or not text or decision.reason in SKIP_TRIAGE_REASONS
                 or self.budget.exhausted()):
-            return
+            return False
         try:
             outcome = await asyncio.wait_for(self.triager.classify(text[:2000]), self.s.triage_timeout_seconds)
         except Exception as e:
             info["triage_error"] = type(e).__name__
-            return
+            return False
         cost = (outcome.input_tokens * self.s.triage_price_input_per_mtok
                 + outcome.output_tokens * self.s.triage_price_output_per_mtok) / 1_000_000
         self.budget.record_usd(cost)
         info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6))
         if outcome.result is None:
             info["triage_error"] = outcome.error
-            return
+            return False
         t = outcome.result
         info["triage"] = {name: getattr(t, name) for name in TRIAGE_FIELDS}
         plan = plan_routing(t, self.s.team_ids)
@@ -157,6 +160,7 @@ class SupportAgent:
                 errors.append(f"{name}:{type(e).__name__}")
         if errors:
             info["routing_errors"] = errors
+        return plan.sla_risk
 
 
 SKIP_TRIAGE_REASONS = {"no_text", "rate_limited", "daily_budget_reached"}

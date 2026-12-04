@@ -1,6 +1,6 @@
 # Lab 3: Triage and routing with AI
 
-Status: code, dataset and evaluation done (December 2026). **Not deployed**: triage is off by default (`TRIAGE_ENABLED=false`), the Chatwoot teams do not exist yet, and the bot token's permission to set labels has not been tested on the server. See [Limitations](#limitations) and [Evaluation](lab-03-evaluation.md).
+Status: deployed on the VPS and tested from the widget (December 2026). Triage is off by default in the code (`TRIAGE_ENABLED=false`) and switched on in the server's `agent/.env`. See [Live test](#live-test-from-the-widget), [Limitations](#limitations) and [Evaluation](lab-03-evaluation.md).
 
 ## Problem
 
@@ -12,6 +12,7 @@ The Lab 2 agent answers from the help center or hands the conversation to a pers
 - **One structured Claude call per message** with `claude-haiku-5-5` ([Decision 004](decisions/004-triage-model.md)). Fields: language, intent, category, urgency, sentiment and team.
 - **SLA risk is a fixed rule, not a model opinion**: urgency `high`, or a complaint with negative sentiment.
 - **A triage failure never blocks the customer**: reply and hand-off happen even if the triage call fails or times out.
+- **An answered conversation at SLA risk also goes to people.** The live test showed a blocked customer with a 30-minute deadline getting a bot answer and no human; now the conversation is opened for the team (labelled, prioritised, assigned) after the bot's reply.
 
 ## Flow
 
@@ -27,9 +28,9 @@ flowchart TD
     C -- failed or timed out --> H
     C -- ok --> P[plan: labels, priority, team, SLA note]
     P --> A[apply each action on its own:<br/>labels, priority, team, private note]
-    A --> H{hand-off?}
+    A --> H{hand-off, or answered but SLA at risk?}
     H -- yes --> O[conversation set to open for the human team]
-    H -- no --> E[end]
+    H -- no --> E[end, the bot keeps the conversation]
 ```
 
 The hand-off comes last, so the conversation reaches the human queue already labelled, prioritised and assigned.
@@ -74,11 +75,24 @@ The labeling and the prompt follow the same written rules ([`LABELING.md`](../ag
 | Service: call order, failure and timeout do not block reply or hand-off, one failing action does not stop the others, skipped cases, budget, no text in logs | passed |
 | Dataset integrity: counts, valid values, unique ids and texts, balance, team follows category | passed |
 | Evaluation code: metrics on fixed predictions, spend cap, test split needs `--confirm-test`, result files hold no ticket text | passed |
-| All 121 tests; bandit, pip-audit and secret scanning on every commit | passed |
+| SLA risk on an answered message hands it to people; no risk or a failed triage does not | passed |
+| All 126 tests; bandit, pip-audit and secret scanning on every commit | passed |
+
+## Live test from the widget
+
+Three messages sent from the Chatwoot widget, each in a new conversation, with the agent deployed from `main` (December 2026). Teams created in Chatwoot: Billing 1, Technical 2, Account 3. Before this, one request with the agent-bot token confirmed that it can set labels, priority and team (no admin token needed).
+
+| Message | Bot | Labels, priority, team | Note |
+|---|---|---|---|
+| "Quanto custa o plano Pro por usuário?" | answered with `Fonte: Plans and pricing` | `team-billing`, `cat-plans-pricing`, `urg-low`, `lang-pt`, `int-question`; priority low; Billing | triage line |
+| "I was charged twice this month, can I get one of the charges reversed?" | hand-off, sensitive topic | `team-billing`, `cat-refund`, `urg-high`, `lang-en`, `int-action-request`; priority high; Billing | triage line and "SLA at risk"; conversation opened |
+| "Não consigo entrar na minha conta e tenho uma apresentação em 30 minutos" | answered with login troubleshooting | `team-account`, `cat-account-access`, `urg-high`, `lang-pt`, `int-problem-report`; priority high; Account | triage line and "SLA at risk"; **stayed with the bot** |
+
+The third result is what led to the SLA hand-off rule above: the conversation was prioritised but nobody was called. With the rule, an answered conversation at SLA risk is opened for the team.
 
 ## Limitations
 
-- **Not tried live.** The Chatwoot agent-bot token may not be allowed to set labels. This must be checked with one request on the server before enabling triage; the fallback that keeps least privilege is to write custom attributes and let a Chatwoot automation rule apply the labels. The teams Billing, Technical and Account must be created first.
+- **Tried live on three messages only.** The widget test above covers one answered, one handed-off and one blocked-customer case, not a volume of real conversations.
 - Each message is triaged on its own, without the conversation history, and a conversation is re-triaged on every customer message.
 - Triage runs only for conversations owned by the bot, so conversations already with a person are not classified.
 - The `other` category and the team for non-product topics (press, partnerships) is a convention, not a customer need.

@@ -55,4 +55,4 @@ Both models reach 88% on all six fields. Haiku is better on team (99% against 96
 - Synthetic tickets are cleaner and shorter than real ones, so real accuracy will be lower. Typos, mixed languages, long threads and several problems in one message are not covered.
 - 100 test tickets, one run per model, no repeats: a difference of 5 or 6 points on one field is within noise. Only "88% against 88%" and the 20 times cost difference are solid.
 - Everything was run at one effort level (`low`) with one prompt. Sonnet might do better with a prompt written for it, and neither was tried at higher effort.
-- No live test in Chatwoot yet: this measures classification, not that labels, priority and teams are applied correctly on the server.
+- This measures classification only. That labels, priority and teams are applied correctly in Chatwoot was checked separately on three widget messages ([live test](lab-03-triage.md#live-test-from-the-widget)), not with the evaluation set.
