@@ -19,5 +19,6 @@ written rubric, not whether it guesses the author's taste.
 History: the first version of the labels (written without a rubric) gave Haiku 5.5 79% on urgency and 89% on
 sentiment on the dev split. Reading the errors showed the labels, not only the model, were inconsistent, so
 this rubric was written and applied to the dev and test labels by rule (not ticket by ticket on model output).
-No test split result existed when the test labels were changed. Labels are still marked `reviewed: false`
-until a person checks a sample.
+No test split result existed when the test labels were changed. A person then reviewed a random sample of
+40 tickets (25 dev, 15 test) and changed no label; those rows are marked `reviewed: true`, the other 210 stay
+`reviewed: false`.

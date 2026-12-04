@@ -98,7 +98,7 @@ Main limitations: single messages without conversation history, in-memory limits
 
 ## Lab 3 results
 
-From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, one run per model, labels not yet reviewed by a person):
+From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, one run per model, labels checked by a person on a sample of 15 test tickets, no change needed):
 
 | Metric | Haiku 5.5 | Sonnet 5.5 |
 |---|---|---|
@@ -108,7 +108,7 @@ From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, on
 | Cost per 100 tickets | USD 0.016 | USD 0.32 |
 | Median latency | 0.7 s | 1.4 s |
 
-Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, unreviewed labels, and a live test of only three messages.
+Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, labels reviewed only on a sample (40 of 250), and a live test of only three messages.
 
 ## Documentation
 

@@ -105,4 +105,4 @@ The cut-off is the most likely cause, not a proven one: the exact reply was not 
 - Each message is triaged on its own, without the conversation history, and a conversation is re-triaged on every customer message.
 - Triage runs only for conversations owned by the bot, so conversations already with a person are not classified.
 - The `other` category and the team for non-product topics (press, partnerships) is a convention, not a customer need.
-- The evaluation tickets are synthetic and their labels have not been reviewed by a person; see [the evaluation](lab-03-evaluation.md#limitations-of-this-evaluation).
+- The evaluation tickets are synthetic and only a sample of their labels (40 of 250) was reviewed by a person; see [the evaluation](lab-03-evaluation.md#limitations-of-this-evaluation).
