@@ -51,7 +51,7 @@ Both models reach 88% on all six fields. Haiku is better on team (99% against 96
 
 ## Limitations of this evaluation
 
-- **The labels were written by the same author as the prompt and the rubric, and no person has reviewed them yet** (`reviewed` is `false` in every row). The rubric came after the first dev run. Scores measure agreement with these labels, not with real customers.
+- **The labels were written by the same author as the prompt and the rubric, and a person reviewed only a sample of them** (40 of 250 tickets: 25 dev and 15 test, drawn at random with a fixed seed; `reviewed` is `true` for those rows and `false` for the rest). The reviewer checked all six fields of each sampled ticket against `LABELING.md` and changed none, so the reported scores did not change. This supports the labels but does not prove the other 210 are right. The rubric came after the first dev run. Scores measure agreement with these labels, not with real customers.
 - Synthetic tickets are cleaner and shorter than real ones, so real accuracy will be lower. Typos, mixed languages, long threads and several problems in one message are not covered.
 - 100 test tickets, one run per model, no repeats: a difference of 5 or 6 points on one field is within noise. Only "88% against 88%" and the 20 times cost difference are solid.
 - Everything was run at one effort level (`low`) with one prompt. Sonnet might do better with a prompt written for it, and neither was tried at higher effort.

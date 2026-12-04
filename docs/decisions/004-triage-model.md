@@ -18,4 +18,4 @@ On 100 test tickets with the same prompt ([evaluation](../lab-03-evaluation.md))
 
 - About USD 0.00016 per message at current prices, small next to the answer call.
 - `TRIAGE_MODEL` and the prices are configuration; Sonnet can be switched on without code changes.
-- Revisit if real tickets show lower accuracy than the synthetic set, or when a reviewed label set exists.
+- Revisit if real tickets show lower accuracy than the synthetic set, or when a fully reviewed label set exists (only a sample of 40 of 250 labels is reviewed).
