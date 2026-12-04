@@ -149,3 +149,19 @@ def test_escalated_message_is_not_marked_as_sla_handoff(settings, caplog):
     with caplog.at_level(logging.INFO, logger="hefstai_agent"):
         run(agent, "I want a refund")
     assert json.loads(caplog.records[-1].getMessage())["sla_handoff"] is False
+
+
+class ExplodingAnswerer:
+    async def answer(self, question, hits):
+        raise RuntimeError("unexpected")
+
+
+def test_unexpected_error_in_decide_still_hands_off_without_logging_text(settings, caplog):
+    agent, chat = make(settings, [PRICING], FakeTriager(triage_result()))
+    agent.answerer = ExplodingAnswerer()
+    with caplog.at_level(logging.INFO, logger="hefstai_agent"):
+        d = run(agent, SECRET_TEXT)
+    assert d.action == "escalate" and d.reason == "internal_error"
+    assert names(chat) == ["send", "send", "labels", "priority", "team", "send", "hand_off"]
+    line = json.loads(caplog.records[-1].getMessage())
+    assert line["decide_error"] == "RuntimeError" and "4111" not in caplog.text

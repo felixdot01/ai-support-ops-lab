@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import anthropic
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 SYSTEM_PROMPT = """You are the support assistant for Hefstai, an AI writing and document assistant.
 
@@ -71,6 +71,8 @@ class Answerer:
             return LLMOutcome(None, 0, 0, f"api_status_{e.status_code}")
         except anthropic.APIConnectionError:
             return LLMOutcome(None, 0, 0, "api_connection")
+        except ValidationError:  # the reply did not match the schema, for example cut off at max_tokens
+            return LLMOutcome(None, 0, 0, "invalid_output")
         usage = response.usage
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             return LLMOutcome(None, usage.input_tokens, usage.output_tokens, f"stop_{response.stop_reason}")

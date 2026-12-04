@@ -106,7 +106,14 @@ class SupportAgent:
 
     async def handle(self, msg: IncomingMessage) -> Decision:
         started = time.monotonic()
-        decision, note, info = await self.decide(msg)
+        try:
+            decision, note, info = await self.decide(msg)
+        except Exception as e:  # never leave the customer without a reply: hand off and log the error type only
+            lang = guess_language(msg.text)
+            info = {"conversation": msg.conversation_id, "message": msg.message_id,
+                    "reason": "internal_error", "decide_error": type(e).__name__}
+            decision = Decision("escalate", "internal_error", HANDOFF_MESSAGE.get(lang, HANDOFF_MESSAGE["en"]))
+            note = handoff_note("internal_error", "", msg.text.strip(), [])
         try:
             await self.chatwoot.send_message(msg.conversation_id, decision.reply)
             if decision.action == "escalate":
