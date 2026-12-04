@@ -114,3 +114,38 @@ def test_logs_have_triage_fields_but_never_the_customer_text(settings, caplog):
     assert line["triage"]["urgency"] == "high" and line["sla_risk"] is True
     assert "triage_ms" in line and "triage_cost_usd" in line
     assert "4111" not in caplog.text and "charged" not in caplog.text
+
+
+def test_answered_message_at_sla_risk_is_also_handed_to_people(settings, caplog):
+    agent, chat = make(settings, [PRICING], FakeTriager(triage_result(team="account", urgency="high")))
+    with caplog.at_level(logging.INFO, logger="hefstai_agent"):
+        assert run(agent, "I cannot log in and have a deadline in 30 minutes").action == "answer"
+    assert names(chat) == ["send", "labels", "priority", "team", "send", "hand_off"]
+    assert chat.handoffs == [7]
+    assert json.loads(caplog.records[-1].getMessage())["sla_handoff"] is True
+
+
+def test_answered_complaint_with_negative_sentiment_is_handed_off(settings):
+    t = triage_result(intent="complaint", sentiment="negative", urgency="medium")
+    agent, chat = make(settings, [PRICING], FakeTriager(t))
+    run(agent)
+    assert chat.handoffs == [7]
+
+
+def test_answered_message_without_risk_stays_with_the_bot(settings):
+    agent, chat = make(settings, [PRICING], FakeTriager(triage_result(urgency="medium", intent="problem_report")))
+    run(agent)
+    assert chat.handoffs == []
+
+
+def test_failed_triage_does_not_hand_off_an_answered_message(settings):
+    agent, chat = make(settings, [PRICING], FakeTriager(error="api_connection"))
+    run(agent)
+    assert chat.handoffs == [] and names(chat) == ["send"]
+
+
+def test_escalated_message_is_not_marked_as_sla_handoff(settings, caplog):
+    agent, _ = make(settings, [REFUND], FakeTriager(triage_result(urgency="high")))
+    with caplog.at_level(logging.INFO, logger="hefstai_agent"):
+        run(agent, "I want a refund")
+    assert json.loads(caplog.records[-1].getMessage())["sla_handoff"] is False
