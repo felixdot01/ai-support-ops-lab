@@ -76,7 +76,7 @@ flowchart LR
 
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
-- [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); not deployed yet
+- [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
 - [ ] Later labs: observability, quality assurance
 - [ ] Portfolio packaging
 
@@ -108,7 +108,7 @@ From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, on
 | Cost per 100 tickets | USD 0.016 | USD 0.32 |
 | Median latency | 0.7 s | 1.4 s |
 
-Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, unreviewed labels, no live test in Chatwoot yet (the bot token's permission to set labels is unchecked), and triage is off by default.
+Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, unreviewed labels, and a live test of only three messages.
 
 ## Documentation
 
