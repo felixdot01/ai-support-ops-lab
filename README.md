@@ -69,13 +69,15 @@ flowchart LR
 | Chatwoot (self-hosted community edition) | EUR 0 |
 | Embeddings (local model, Lab 2) | EUR 0 |
 | LLM API (Claude Haiku 5.5, Lab 2) | measured about USD 0.0003 per answered message; hand-offs decided before the model are free; daily cap USD 0.50 and a USD 5 monthly limit in the Anthropic Console |
+| Triage (Claude Haiku 5.5, Lab 3, if enabled) | measured about USD 0.00016 per message, added to the same daily cap |
 | **Target total** | **EUR 10 to 15** |
 
 ## Lab status
 
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
-- [ ] Later labs: automation, observability, model comparison
+- [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); not deployed yet
+- [ ] Later labs: observability, quality assurance
 - [ ] Portfolio packaging
 
 Open items in Lab 1: automated backups and an offsite backup copy.
@@ -94,16 +96,33 @@ From the [evaluation](docs/lab-02-evaluation.md) on the VPS (70 cases, one run, 
 
 Main limitations: single messages without conversation history, in-memory limits that reset on restart, English-only articles (Portuguese questions score lower and are handed off more often), and an evaluation set written by the same author as the help center. Full lists: [agent](docs/lab-02-agent.md#limitations), [evaluation](docs/lab-02-evaluation.md#limitations-of-this-evaluation), [retrieval](docs/lab-02-knowledge-base-rag.md#limitations).
 
+## Lab 3 results
+
+From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, one run per model, labels not yet reviewed by a person):
+
+| Metric | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| All six fields right | 88% | 88% |
+| Team (decides routing) | 99% | 96% |
+| Urgency | 98% | 98% |
+| Cost per 100 tickets | USD 0.016 | USD 0.32 |
+| Median latency | 0.7 s | 1.4 s |
+
+Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, unreviewed labels, no live test in Chatwoot yet (the bot token's permission to set labels is unchecked), and triage is off by default.
+
 ## Documentation
 
 - [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
 - [Lab 2: Evaluation](docs/lab-02-evaluation.md)
+- [Lab 3: Triage and routing](docs/lab-03-triage.md)
+- [Lab 3: Triage evaluation](docs/lab-03-evaluation.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
+- [Decision 004: Model for triage](docs/decisions/004-triage-model.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security
