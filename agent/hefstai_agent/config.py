@@ -21,7 +21,7 @@ class Settings:
     chatwoot_webhook_secret: str = field(repr=False)
     # Model
     answer_model: str = "claude-haiku-5-5"
-    max_tokens: int = 1024
+    max_tokens: int = 2048
     effort: str = "low"
     # Triage and routing (off by default; team ids empty = the team is not assigned)
     triage_enabled: bool = False
@@ -64,7 +64,7 @@ def load_settings() -> Settings:
         chatwoot_bot_token=_required("CHATWOOT_BOT_TOKEN"),
         chatwoot_webhook_secret=_required("CHATWOOT_WEBHOOK_SECRET"),
         answer_model=env("ANSWER_MODEL", "claude-haiku-5-5"),
-        max_tokens=int(env("ANSWER_MAX_TOKENS", "1024")),
+        max_tokens=int(env("ANSWER_MAX_TOKENS", "2048")),
         effort=env("ANSWER_EFFORT", "low"),
         triage_enabled=env("TRIAGE_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
         triage_model=env("TRIAGE_MODEL", "claude-haiku-5-5"),
