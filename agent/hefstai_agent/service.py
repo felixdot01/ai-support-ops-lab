@@ -11,6 +11,8 @@ from .config import Settings
 from .limits import DailyBudget, SlidingWindowLimiter
 from .llm import Answerer
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language
+from .routing import plan_routing
+from .triage import TRIAGE_FIELDS
 
 log = logging.getLogger("hefstai_agent")
 
@@ -38,11 +40,12 @@ def parse_event(payload: dict) -> IncomingMessage | None:
 
 
 class SupportAgent:
-    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot):
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None):
         self.s = settings
         self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
         self.answerer = answerer
         self.chatwoot = chatwoot
+        self.triager = triager  # optional; None disables triage and routing
         self.per_conversation = SlidingWindowLimiter(settings.max_replies_per_conversation_per_hour)
         self.global_limit = SlidingWindowLimiter(settings.max_replies_per_hour)
         self.budget = DailyBudget(settings.daily_budget_usd, settings.price_input_per_mtok, settings.price_output_per_mtok)
@@ -108,12 +111,55 @@ class SupportAgent:
             await self.chatwoot.send_message(msg.conversation_id, decision.reply)
             if decision.action == "escalate":
                 await self.chatwoot.send_message(msg.conversation_id, note, private=True)
+            await self.triage_and_route(msg, decision, info)
+            if decision.action == "escalate":
                 await self.chatwoot.hand_off(msg.conversation_id)
         except Exception as e:  # network or API error: log without content and move on
             info["chatwoot_error"] = type(e).__name__
         info.update(action=decision.action, ms=int(1000 * (time.monotonic() - started)))
         log.info(json.dumps(info))  # ids, decision and usage only; no message text
         return decision
+
+    async def triage_and_route(self, msg: IncomingMessage, decision: Decision, info: dict) -> None:
+        """Classify the message and apply labels, priority, team and note. Never raises: a failure here
+        must not stop the reply or the hand-off. Each Chatwoot action is isolated from the others."""
+        text = msg.text.strip()
+        if (self.triager is None or not text or decision.reason in SKIP_TRIAGE_REASONS
+                or self.budget.exhausted()):
+            return
+        try:
+            outcome = await asyncio.wait_for(self.triager.classify(text[:2000]), self.s.triage_timeout_seconds)
+        except Exception as e:
+            info["triage_error"] = type(e).__name__
+            return
+        cost = (outcome.input_tokens * self.s.triage_price_input_per_mtok
+                + outcome.output_tokens * self.s.triage_price_output_per_mtok) / 1_000_000
+        self.budget.record_usd(cost)
+        info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6))
+        if outcome.result is None:
+            info["triage_error"] = outcome.error
+            return
+        t = outcome.result
+        info["triage"] = {name: getattr(t, name) for name in TRIAGE_FIELDS}
+        plan = plan_routing(t, self.s.team_ids)
+        info["sla_risk"] = plan.sla_risk
+        actions = [("labels", self.chatwoot.add_labels(msg.conversation_id, plan.labels))]
+        if plan.priority:
+            actions.append(("priority", self.chatwoot.set_priority(msg.conversation_id, plan.priority)))
+        if plan.team_id is not None:
+            actions.append(("team", self.chatwoot.assign_team(msg.conversation_id, plan.team_id)))
+        actions.append(("note", self.chatwoot.send_message(msg.conversation_id, plan.note, private=True)))
+        errors = []
+        for name, call in actions:
+            try:
+                await call
+            except Exception as e:
+                errors.append(f"{name}:{type(e).__name__}")
+        if errors:
+            info["routing_errors"] = errors
+
+
+SKIP_TRIAGE_REASONS = {"no_text", "rate_limited", "daily_budget_reached"}
 
 
 def handoff_note(reason: str, summary: str, text: str, titles: list[str]) -> str:

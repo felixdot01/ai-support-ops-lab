@@ -23,6 +23,14 @@ class Settings:
     answer_model: str = "claude-haiku-5-5"
     max_tokens: int = 1024
     effort: str = "low"
+    # Triage and routing (off by default; team ids empty = the team is not assigned)
+    triage_enabled: bool = False
+    triage_model: str = "claude-haiku-5-5"
+    triage_max_tokens: int = 300
+    triage_timeout_seconds: float = 8.0
+    triage_price_input_per_mtok: float = 0.10
+    triage_price_output_per_mtok: float = 0.50
+    team_ids: dict[str, int] = field(default_factory=dict)
     # Retrieval and escalation
     retrieval_k: int = 5
     min_similarity: float = 0.34
@@ -38,6 +46,15 @@ class Settings:
     queue_size: int = 100
 
 
+def _team_ids(env) -> dict[str, int]:
+    ids = {}
+    for team in ("billing", "technical", "account"):
+        value = env(f"CHATWOOT_TEAM_ID_{team.upper()}", "").strip()
+        if value:
+            ids[team] = int(value)
+    return ids
+
+
 def load_settings() -> Settings:
     _required("ANTHROPIC_API_KEY")  # read by the SDK itself; checked here so the service fails fast
     env = os.environ.get
@@ -49,6 +66,13 @@ def load_settings() -> Settings:
         answer_model=env("ANSWER_MODEL", "claude-haiku-5-5"),
         max_tokens=int(env("ANSWER_MAX_TOKENS", "1024")),
         effort=env("ANSWER_EFFORT", "low"),
+        triage_enabled=env("TRIAGE_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
+        triage_model=env("TRIAGE_MODEL", "claude-haiku-5-5"),
+        triage_max_tokens=int(env("TRIAGE_MAX_TOKENS", "300")),
+        triage_timeout_seconds=float(env("TRIAGE_TIMEOUT_SECONDS", "8")),
+        triage_price_input_per_mtok=float(env("TRIAGE_PRICE_INPUT_PER_MTOK", "0.10")),
+        triage_price_output_per_mtok=float(env("TRIAGE_PRICE_OUTPUT_PER_MTOK", "0.50")),
+        team_ids=_team_ids(env),
         retrieval_k=int(env("RETRIEVAL_K", "5")),
         min_similarity=float(env("MIN_SIMILARITY", "0.34")),
         max_replies_per_conversation_per_hour=int(env("MAX_REPLIES_PER_CONVERSATION_PER_HOUR", "10")),

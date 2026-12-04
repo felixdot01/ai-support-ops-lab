@@ -82,6 +82,7 @@ def build_app() -> FastAPI:
     from .chatwoot import ChatwootClient
     from .config import load_settings
     from .llm import Answerer
+    from .triage import Triager
 
     import os
 
@@ -98,5 +99,6 @@ def build_app() -> FastAPI:
         retrieve,
         Answerer(s.answer_model, s.max_tokens, s.effort),
         ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
+        triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
     )
     return create_app(agent)

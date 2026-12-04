@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "rag"))
 
 from hefstai_agent.config import Settings  # noqa: E402
 from hefstai_agent.llm import AnswerResult, LLMOutcome  # noqa: E402
+from hefstai_agent.triage import Triage, TriageOutcome  # noqa: E402
 
 
 @dataclass
@@ -38,14 +39,51 @@ class FakeAnswerer:
         return LLMOutcome(self.result, 900, 120, self.error)
 
 
+class FakeTriager:
+    def __init__(self, result=None, error=None, exc=None, delay=0.0):
+        self.result, self.error, self.exc, self.delay, self.calls = result, error, exc, delay, []
+
+    async def classify(self, text):
+        self.calls.append(text)
+        if self.delay:
+            import asyncio
+            await asyncio.sleep(self.delay)
+        if self.exc:
+            raise self.exc
+        return TriageOutcome(self.result, 500, 60, 120, self.error)
+
+
+def triage_result(**overrides):
+    base = dict(language="en", intent="question", category="plans_pricing", urgency="low",
+                sentiment="neutral", team="billing")
+    base.update(overrides)
+    return Triage(**base)
+
+
 class FakeChatwoot:
-    def __init__(self):
-        self.sent, self.handoffs = [], []
+    def __init__(self, fail=()):
+        self.sent, self.handoffs, self.calls, self.fail = [], [], [], set(fail)
+
+    def _record(self, name, *args):
+        self.calls.append((name, *args))
+        if name in self.fail:
+            raise RuntimeError(f"{name} failed")
+
+    async def add_labels(self, conversation_id, labels):
+        self._record("labels", conversation_id, labels)
+
+    async def set_priority(self, conversation_id, priority):
+        self._record("priority", conversation_id, priority)
+
+    async def assign_team(self, conversation_id, team_id):
+        self._record("team", conversation_id, team_id)
 
     async def send_message(self, conversation_id, content, private=False):
+        self.calls.append(("send", conversation_id, private))
         self.sent.append((conversation_id, content, private))
 
     async def hand_off(self, conversation_id):
+        self.calls.append(("hand_off", conversation_id))
         self.handoffs.append(conversation_id)
 
 
