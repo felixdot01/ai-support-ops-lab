@@ -109,7 +109,7 @@ Every image is pinned by digest, so a rebuild or `docker compose pull` cannot ch
 | Caddy | 2.11.9 | `infra/caddy/docker-compose.yaml`, tag + digest |
 | Python (agent, indexer) | 3.12.16 | `agent/Dockerfile`, `rag/Dockerfile`, tag + digest |
 
-The digests are the ones the VPS was already running, so applying this changes nothing at runtime. Dependabot proposes updates in pull requests (patch updates for Python, new tags for the others); each one needs a backup and a look at the release notes before merging.
+The digests are the ones the VPS was already running, so the versions do not change. Compose still recreates every container whose `image:` line changed, so applying it means 1 to 2 minutes of downtime: take a backup first, then `docker compose up -d` and check with `ssh hefstai-ops status`. Dependabot proposes updates in pull requests (patch updates for Python, new tags for the others); each one needs a backup and a look at the release notes before merging.
 
 ## System updates
 
