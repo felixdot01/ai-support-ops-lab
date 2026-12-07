@@ -3,3 +3,6 @@ fastapi==0.165.1
 httpx2==2.17.1
 pydantic==2.14.4
 uvicorn==0.55.0
+langchain-core==1.9.2
+langgraph==1.2.25
+langsmith==0.16.9

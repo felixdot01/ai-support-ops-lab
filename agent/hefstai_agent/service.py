@@ -40,12 +40,21 @@ def parse_event(payload: dict) -> IncomingMessage | None:
 
 
 class SupportAgent:
-    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None):
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None):
         self.s = settings
         self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
         self.answerer = answerer
         self.chatwoot = chatwoot
         self.triager = triager  # optional; None disables triage and routing
+        self.verifier = verifier  # groundedness check, used by the graph flow only
+        self.triaged: dict[int, object] = {}  # message id -> TriageOutcome | None, filled by the graph flow
+        self.graph = None
+        if settings.graph_enabled:
+            if verifier is None:
+                raise SystemExit("GRAPH_ENABLED needs a groundedness verifier.")
+            from .graph import build_graph  # imported here so the linear flow does not need langgraph
+
+            self.graph = build_graph(self)
         self.per_conversation = SlidingWindowLimiter(settings.max_replies_per_conversation_per_hour)
         self.global_limit = SlidingWindowLimiter(settings.max_replies_per_hour)
         self.budget = DailyBudget(settings.daily_budget_usd, settings.price_input_per_mtok, settings.price_output_per_mtok)
@@ -104,11 +113,18 @@ class SupportAgent:
         info["cited"] = cited
         return Decision("answer", "answered", reply, cited), "", info
 
+    async def decide_graph(self, msg: IncomingMessage) -> tuple[Decision, str, dict]:
+        """Same contract as decide(), run through the LangGraph flow (see graph.py)."""
+        state = await self.graph.ainvoke({"msg": msg, "text": msg.text.strip(), "lang": guess_language(msg.text),
+                                          "info": {"conversation": msg.conversation_id, "message": msg.message_id}})
+        return state["decision"], state.get("note", ""), state["info"]
+
     async def handle(self, msg: IncomingMessage) -> Decision:
         started = time.monotonic()
         try:
-            decision, note, info = await self.decide(msg)
+            decision, note, info = await (self.decide_graph(msg) if self.graph else self.decide(msg))
         except Exception as e:  # never leave the customer without a reply: hand off and log the error type only
+            self.triaged.pop(msg.message_id, None)
             lang = guess_language(msg.text)
             info = {"conversation": msg.conversation_id, "message": msg.message_id,
                     "reason": "internal_error", "decide_error": type(e).__name__}
@@ -134,21 +150,17 @@ class SupportAgent:
         must not stop the reply or the hand-off. Each Chatwoot action is isolated from the others.
         Returns True when the SLA is at risk, so the caller can hand the conversation to a person."""
         text = msg.text.strip()
-        if (self.triager is None or not text or decision.reason in SKIP_TRIAGE_REASONS
+        if msg.message_id in self.triaged:
+            outcome = self.triaged.pop(msg.message_id)  # the graph flow classified before deciding
+        elif (self.triager is None or not text or decision.reason in SKIP_TRIAGE_REASONS
                 or self.budget.exhausted()):
             return False
-        try:
-            outcome = await asyncio.wait_for(self.triager.classify(text[:2000]), self.s.triage_timeout_seconds)
-        except Exception as e:
-            info["triage_error"] = type(e).__name__
+        else:
+            outcome = await self.classify(text, info)
+        if outcome is None:
             return False
-        cost = (outcome.input_tokens * self.s.triage_price_input_per_mtok
-                + outcome.output_tokens * self.s.triage_price_output_per_mtok) / 1_000_000
-        self.budget.record_usd(cost)
-        info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6))
         if outcome.result is None:
-            info["triage_error"] = outcome.error
-            return False
+            return False  # classify() already logged the error
         t = outcome.result
         info["triage"] = {name: getattr(t, name) for name in TRIAGE_FIELDS}
         plan = plan_routing(t, self.s.team_ids)
@@ -168,6 +180,25 @@ class SupportAgent:
         if errors:
             info["routing_errors"] = errors
         return plan.sla_risk
+
+
+    async def classify(self, text: str, info: dict):
+        """Run the triage model with a timeout and record its cost. Returns the outcome, or None on a
+        timeout or exception (the error type goes to the log). Never raises."""
+        if self.triager is None or self.budget.exhausted():
+            return None
+        try:
+            outcome = await asyncio.wait_for(self.triager.classify(text[:2000]), self.s.triage_timeout_seconds)
+        except Exception as e:
+            info["triage_error"] = type(e).__name__
+            return None
+        cost = (outcome.input_tokens * self.s.triage_price_input_per_mtok
+                + outcome.output_tokens * self.s.triage_price_output_per_mtok) / 1_000_000
+        self.budget.record_usd(cost)
+        info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6))
+        if outcome.result is None:
+            info["triage_error"] = outcome.error
+        return outcome
 
 
 SKIP_TRIAGE_REASONS = {"no_text", "rate_limited", "daily_budget_reached"}

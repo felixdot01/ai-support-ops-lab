@@ -77,11 +77,12 @@ def create_app(agent: SupportAgent) -> FastAPI:
 
 def build_app() -> FastAPI:
     """Production wiring, used by uvicorn: `uvicorn hefstai_agent.app:build_app --factory`."""
-    from hefstai_rag.search import retrieve
+    from hefstai_rag.search import retrieve, retrieve_hybrid
 
     from .chatwoot import ChatwootClient
     from .config import load_settings
     from .llm import Answerer
+    from .groundedness import Verifier
     from .triage import Triager
 
     import os
@@ -93,12 +94,14 @@ def build_app() -> FastAPI:
             f"postgresql://kb_app:{os.environ['KB_DB_PASSWORD']}@127.0.0.1:5432/hefstai_kb"
         )
     s = load_settings()
-    retrieve("warm-up", 1)  # load the embedding model before the first customer message
+    search = retrieve_hybrid if s.graph_enabled else retrieve  # the graph flow uses vector + keyword search
+    search("warm-up", 1)  # load the embedding model before the first customer message
     agent = SupportAgent(
         s,
-        retrieve,
+        search,
         Answerer(s.answer_model, s.max_tokens, s.effort),
         ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
         triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
+        verifier=Verifier(s.verifier_model, s.verifier_max_tokens) if s.graph_enabled else None,
     )
     return create_app(agent)
