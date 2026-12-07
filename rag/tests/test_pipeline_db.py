@@ -95,3 +95,26 @@ def test_dimension_mismatch_is_refused(env):
     db.ensure_schema(conn, 256)
     with pytest.raises(SystemExit, match="--rebuild"):
         db.ensure_schema(conn, 768)
+
+
+def test_hybrid_search_finds_exact_terms_and_keeps_cosine(env, monkeypatch):
+    _, conn = env
+    run_ingest(monkeypatch)
+    emb = FakeEmbedder()
+    assert conn.execute("SELECT count(*) FROM kb_chunks WHERE tsv IS NOT NULL").fetchone()[0] > 60
+    assert conn.execute(
+        "SELECT count(*) FROM pg_indexes WHERE indexname = 'kb_chunks_tsv_gin'"
+    ).fetchone()[0] == 1
+
+    question = "refund within 14 days of your first payment"
+    keyword = db.keyword_search(conn, question, emb.embed_query(question), 10)
+    assert keyword and keyword[0].article_id == "refund-policy"
+    assert all(0 <= h.similarity <= 1 for h in keyword)
+
+    hybrid = db.hybrid_search(conn, question, emb.embed_query(question), k=5)
+    assert hybrid[0].article_id == "refund-policy" and hybrid[0].found_by == "both"
+    assert len(hybrid) <= 5
+
+    # hostile text never breaks the query
+    assert db.hybrid_search(conn, "'; DROP TABLE kb_chunks; -- & | ! :*", emb.embed_query("x"), k=3) is not None
+    assert conn.execute("SELECT count(*) FROM kb_chunks").fetchone()[0] > 60

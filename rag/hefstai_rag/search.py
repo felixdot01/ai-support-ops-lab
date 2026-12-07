@@ -20,13 +20,23 @@ def retrieve(question: str, k: int = 5) -> list[db.SearchHit]:
         return db.search(conn, embedder.embed_query(question), k)
 
 
+def retrieve_hybrid(question: str, k: int = 5) -> list[db.SearchHit]:
+    """Vector + keyword search fused with reciprocal rank fusion (Lab 4)."""
+    s = load_settings()
+    embedder = get_embedder(s.embedding_model, s.model_cache_dir)
+    with db.connect(s.database_url) as conn:
+        return db.hybrid_search(conn, question, embedder.embed_query(question), k)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("question")
     parser.add_argument("-k", type=int, default=5)
+    parser.add_argument("--hybrid", action="store_true", help="vector + keyword search (RRF)")
     args = parser.parse_args()
-    for i, h in enumerate(retrieve(args.question, args.k), 1):
+    for i, h in enumerate((retrieve_hybrid if args.hybrid else retrieve)(args.question, args.k), 1):
         flag = "  [sensitive]" if h.sensitive else ""
+        flag += f"  [{h.found_by}, rrf {h.rrf_score}]" if args.hybrid else ""
         print(f"{i}. {h.similarity:.3f}  {h.title} > {h.heading}  ({h.source_path}){flag}")
         preview = " ".join(h.content.split())[:160]
         print(f"   {preview}...")
