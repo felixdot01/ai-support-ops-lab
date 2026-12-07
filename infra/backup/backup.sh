@@ -19,7 +19,7 @@ BACKUP_DIR="${BACKUP_DIR:-$HOME/backups}"
 KEEP="${KEEP:-7}"
 DATABASES=(chatwoot_production hefstai_kb)
 STORAGE_VOLUME="${STORAGE_VOLUME:-chatwoot_storage_data}"
-TAR_IMAGE="${TAR_IMAGE:-pgvector/pgvector:pg16}"
+TAR_IMAGE="${TAR_IMAGE:-pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f}"
 MIN_FREE_MB="${MIN_FREE_MB:-2048}"
 
 [[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || { echo "KEEP must be a positive integer" >&2; exit 1; }
