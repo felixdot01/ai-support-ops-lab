@@ -34,6 +34,7 @@ def create_app(agent: SupportAgent) -> FastAPI:
         task = asyncio.create_task(worker())
         yield
         task.cancel()
+        agent.tracer.shutdown()  # flush pending traces
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.queue = queue
@@ -83,6 +84,7 @@ def build_app() -> FastAPI:
     from .config import load_settings
     from .llm import Answerer
     from .bizapi import BizApiClient
+    from .tracing import build_tracer
     from .groundedness import Verifier
     from .triage import Triager
 
@@ -95,6 +97,7 @@ def build_app() -> FastAPI:
             f"postgresql://kb_app:{os.environ['KB_DB_PASSWORD']}@127.0.0.1:5432/hefstai_kb"
         )
     s = load_settings()
+    tracer = build_tracer(s, os.environ)
     search = retrieve_hybrid if s.graph_enabled else retrieve  # the graph flow uses vector + keyword search
     search("warm-up", 1)  # load the embedding model before the first customer message
     agent = SupportAgent(
@@ -104,6 +107,7 @@ def build_app() -> FastAPI:
         ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
         triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
         verifier=Verifier(s.verifier_model, s.verifier_max_tokens) if s.graph_enabled else None,
+        tracer=tracer,
         bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
     )
     return create_app(agent)

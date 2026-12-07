@@ -38,6 +38,9 @@ class Settings:
     verifier_timeout_seconds: float = 20.0
     verifier_price_input_per_mtok: float = 2.00
     verifier_price_output_per_mtok: float = 10.00
+    # Langfuse traces (keys LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_BASE_URL are read by the SDK)
+    langfuse_enabled: bool = False
+    langfuse_environment: str = "production"
     # Business API (refund requests in the graph flow; empty = no refund request is created)
     bizapi_base_url: str = ""
     bizapi_api_key: str = field(default="", repr=False)
@@ -89,6 +92,8 @@ def load_settings() -> Settings:
         verifier_timeout_seconds=float(env("VERIFIER_TIMEOUT_SECONDS", "20")),
         verifier_price_input_per_mtok=float(env("VERIFIER_PRICE_INPUT_PER_MTOK", "2.00")),
         verifier_price_output_per_mtok=float(env("VERIFIER_PRICE_OUTPUT_PER_MTOK", "10.00")),
+        langfuse_enabled=env("LANGFUSE_ENABLED", "false").strip().lower() in ("1", "true", "yes"),
+        langfuse_environment=env("LANGFUSE_ENVIRONMENT", "production"),
         bizapi_base_url=env("BIZAPI_BASE_URL", "").rstrip("/"),
         bizapi_api_key=env("BIZAPI_API_KEY", ""),
         retrieval_k=int(env("RETRIEVAL_K", "5")),

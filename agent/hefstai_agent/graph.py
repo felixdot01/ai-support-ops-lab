@@ -18,6 +18,7 @@ from langgraph.graph import END, StateGraph
 from .assist import build_note, fetch_customer
 from .escalation import refund_is_high_value, triage_verdict
 from .groundedness import GroundednessOutcome
+from .tracing import MODEL_NODES
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human
 
 
@@ -172,7 +173,8 @@ def build_graph(agent):
         cost = (outcome.input_tokens * agent.s.verifier_price_input_per_mtok
                 + outcome.output_tokens * agent.s.verifier_price_output_per_mtok) / 1_000_000
         agent.budget.record_usd(cost)
-        info.update(verifier_ms=outcome.ms, verifier_cost_usd=round(cost, 6))
+        info.update(verifier_ms=outcome.ms, verifier_cost_usd=round(cost, 6),
+                    verifier_input_tokens=outcome.input_tokens, verifier_output_tokens=outcome.output_tokens)
         if outcome.passed:
             info["groundedness"] = "supported"
             return {}
@@ -194,10 +196,22 @@ def build_graph(agent):
         state["info"].update(reason="answered", cited=cited)
         return {"decision": Decision("answer", "answered", reply, cited), "note": ""}
 
+    def traced(name: str, fn):
+        """Wrap a node so it shows up in the trace; a node that raises still propagates the error."""
+        model = getattr(agent.s, MODEL_NODES[name]) if name in MODEL_NODES else None
+
+        async def wrapped(state: GraphState) -> dict:
+            with agent.tracer.node(name, model) as obs:
+                out = await fn(state)
+                obs.done(name, {**state["info"], **({"reason": out["decision"].reason} if "decision" in out else {})}, model)
+                return out
+
+        return wrapped
+
     g = StateGraph(GraphState)
     for name, fn in (("guard", guard), ("triage", triage), ("gate", gate), ("policy", policy), ("retrieve", retrieve),
                      ("answer", answer), ("verify", verify), ("finalize", finalize)):
-        g.add_node(name, fn)
+        g.add_node(name, traced(name, fn))
     g.set_entry_point("guard")
     order = ["guard", "triage", "gate", "policy", "retrieve", "answer", "verify", "finalize"]
     for here, there in zip(order, order[1:]):

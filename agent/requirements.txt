@@ -6,3 +6,4 @@ uvicorn==0.55.0
 langchain-core==1.9.2
 langgraph==1.2.25
 langsmith==0.16.9
+langfuse==5.3.0

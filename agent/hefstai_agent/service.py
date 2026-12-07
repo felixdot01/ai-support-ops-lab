@@ -13,6 +13,7 @@ from .limits import DailyBudget, SlidingWindowLimiter
 from .llm import Answerer
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language
 from .routing import plan_routing
+from .tracing import NullTracer
 from .triage import TRIAGE_FIELDS
 
 log = logging.getLogger("hefstai_agent")
@@ -47,7 +48,7 @@ def parse_event(payload: dict) -> IncomingMessage | None:
 
 
 class SupportAgent:
-    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None, bizapi=None):
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None, bizapi=None, tracer=None):
         self.s = settings
         self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
         self.answerer = answerer
@@ -55,6 +56,7 @@ class SupportAgent:
         self.triager = triager  # optional; None disables triage and routing
         self.verifier = verifier  # groundedness check, used by the graph flow only
         self.bizapi = bizapi  # business API client, used by the graph flow only (refund requests)
+        self.tracer = tracer or NullTracer()  # Langfuse traces, graph flow only
         self.triaged: dict[int, object] = {}  # message id -> TriageOutcome | None, filled by the graph flow
         self.graph = None
         if settings.graph_enabled:
@@ -123,9 +125,14 @@ class SupportAgent:
 
     async def decide_graph(self, msg: IncomingMessage) -> tuple[Decision, str, dict]:
         """Same contract as decide(), run through the LangGraph flow (see graph.py)."""
-        state = await self.graph.ainvoke({"msg": msg, "text": msg.text.strip(), "lang": guess_language(msg.text),
-                                          "info": {"conversation": msg.conversation_id, "message": msg.message_id}})
-        return state["decision"], state.get("note", ""), state["info"]
+        started = time.monotonic()
+        with self.tracer.trace(msg.conversation_id, msg.message_id) as trace:
+            state = await self.graph.ainvoke({"msg": msg, "text": msg.text.strip(), "lang": guess_language(msg.text),
+                                              "info": {"conversation": msg.conversation_id, "message": msg.message_id}})
+            info = state["info"]
+            cost = sum(info.get(k, 0.0) for k in ("cost_usd", "triage_cost_usd", "verifier_cost_usd"))
+            trace.finish(state["decision"].action, info, cost, int(1000 * (time.monotonic() - started)))
+        return state["decision"], state.get("note", ""), info
 
     async def handle(self, msg: IncomingMessage) -> Decision:
         started = time.monotonic()
@@ -214,7 +221,8 @@ class SupportAgent:
         cost = (outcome.input_tokens * self.s.triage_price_input_per_mtok
                 + outcome.output_tokens * self.s.triage_price_output_per_mtok) / 1_000_000
         self.budget.record_usd(cost)
-        info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6))
+        info.update(triage_ms=outcome.ms, triage_cost_usd=round(cost, 6),
+                    triage_input_tokens=outcome.input_tokens, triage_output_tokens=outcome.output_tokens)
         if outcome.result is None:
             info["triage_error"] = outcome.error
         return outcome
