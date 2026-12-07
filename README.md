@@ -80,7 +80,7 @@ flowchart LR
 - [ ] Later labs: observability, quality assurance
 - [ ] Portfolio packaging
 
-Open items in Lab 1: automated backups and an offsite backup copy.
+Backups: a [script](infra/backup/backup.sh) run every 2 days, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
 
 ## Lab 2 results
 
