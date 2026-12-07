@@ -1,0 +1,4 @@
+# /etc/sudoers.d/lab-ops (root:root, 0440). Installed by install.sh after `visudo -cf`.
+# claude-ops may run exactly one program as root: the read-only lab-ops script.
+Defaults:claude-ops !requiretty, env_reset, secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+claude-ops ALL=(root) NOPASSWD: /usr/local/bin/lab-ops

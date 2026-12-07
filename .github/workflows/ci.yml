@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff==0.17.6
-      - run: ruff check --output-format github agent rag
+      - run: ruff check --output-format github agent rag infra
+      - name: Shell scripts (shellcheck)
+        run: shellcheck $(find infra -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
 
   test:
     name: Tests
@@ -68,6 +70,8 @@ jobs:
       - name: RAG tests (with a throwaway pgvector database)
         working-directory: rag
         run: python -m pytest -q -rs
+      - name: Operations gate tests (lab-ops, lab-ops-gate)
+        run: python -m pytest -q -p no:cacheprovider infra/ops/tests
 
   security:
     name: Security scans

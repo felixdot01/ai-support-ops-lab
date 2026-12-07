@@ -1,0 +1,32 @@
+#!/bin/sh
+# lab-ops-gate: the only program the claude-ops SSH key may run.
+#
+# authorized_keys:  restrict,command="/usr/local/bin/lab-ops-gate" ssh-ed25519 AAAA... claude-ops
+# sshd puts the requested command in SSH_ORIGINAL_COMMAND. The gate accepts only
+# "<command> [word] [word]" made of lowercase letters, digits and dashes, writes one
+# audit line to syslog (tag lab-ops) and runs lab-ops through sudo. No shell, no
+# globbing, no other program.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+req=${SSH_ORIGINAL_COMMAND:-help}
+client=${SSH_CLIENT:-local}
+client=${client%% *}
+
+case "$req" in
+  *[!a-z0-9\ -]*)
+    logger -t lab-ops -p auth.warning "refused from $client: invalid characters" || true
+    echo "refused: only lowercase letters, digits, dashes and spaces are allowed" >&2
+    exit 2 ;;
+esac
+[ ${#req} -le 64 ] || { logger -t lab-ops -p auth.warning "refused from $client: too long" || true; echo "refused: too long" >&2; exit 2; }
+
+# word splitting is safe here: the case above leaves no glob or quote characters
+set -f
+# shellcheck disable=SC2086
+set -- $req
+[ $# -le 3 ] || { logger -t lab-ops -p auth.warning "refused from $client: too many words" || true; echo "refused: too many words" >&2; exit 2; }
+
+# an allowed run must be audited: if logging fails, nothing runs
+logger -t lab-ops -p auth.info "run from $client: $req"
+exec sudo -n /usr/local/bin/lab-ops "$@"

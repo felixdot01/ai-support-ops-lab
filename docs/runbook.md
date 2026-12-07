@@ -198,3 +198,67 @@ The same steps rotate `CHATWOOT_BOT_TOKEN` (reset it on the bot in Chatwoot) and
 | Replies never arrive, logs show `chatwoot_error` | Chatwoot forces HTTPS: `CHATWOOT_BASE_URL` must be the loopback URL (`http://127.0.0.1:3000`), where the agent adds `X-Forwarded-Proto: https` |
 | Conversations move to *open* with a Chatwoot note that the bot failed, and no bot reply | The webhook failed (agent down, error response or Cloudflare 429) and Chatwoot handed the conversation to the team; check `docker compose ps`, the agent logs and the Cloudflare security events |
 | Hand-off message in the wrong language | Language comes from the customer's text; very short messages ("ok") default to English |
+
+## Read-only access for AI agents (lab-ops)
+
+An AI agent can diagnose the server without a shell: the `claude-ops` user's SSH key can only run [`lab-ops-gate`](../infra/ops/lab-ops-gate), which accepts a fixed list of read-only commands, writes an audit line to syslog and runs [`lab-ops`](../infra/ops/lab-ops) through `sudo`. `claude-ops` has no password, no shell access, no other `sudo` rule and is not in the `docker` group. Log output is filtered for tokens, keys, emails and IP addresses (best effort); Chatwoot's `rails` and `sidekiq` logs can still contain customer text, which is acceptable here because the lab only has test conversations. Why this design: [Decision 005](decisions/005-ai-assisted-workflow.md).
+
+| Command | Shows |
+|---|---|
+| `status` | containers, image, state |
+| `health` | agent `/healthz`, Chatwoot HTTP status |
+| `logs <service> [lines]` | last lines of `agent`, `rails`, `sidekiq`, `postgres`, `redis` or `caddy` (max 500), filtered |
+| `resources` | disk, memory, load, Docker disk use |
+| `versions` | image, version label and image id per container; deployed commit |
+| `backup-status` | newest backup set, age, sizes; warns after 60 h |
+| `cost-today` | model spend in the last 24 h from the agent logs |
+| `kb-stats` | chunks per article in `hefstai_kb` |
+
+### Install
+
+On your computer, create a key used only for this (a passphrase with `ssh-agent` is best):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/claude_ops_ed25519 -C claude-ops
+scp ~/.ssh/claude_ops_ed25519.pub <user>@<VPS_IP>:/tmp/
+```
+
+On the VPS, from the repository checkout:
+
+```bash
+cd ~/lab/ai-support-ops-lab && git pull
+sudo bash infra/ops/install.sh /tmp/claude_ops_ed25519.pub && rm /tmp/claude_ops_ed25519.pub
+```
+
+The installer does not change `sshd_config`. If it prints a note about `AllowUsers`, add `claude-ops` there and reload ssh, keeping your current session open until a new login works.
+
+Back on your computer, add to `~/.ssh/config`:
+
+```
+Host hefstai-ops
+    HostName <VPS_IP>
+    User claude-ops
+    IdentityFile ~/.ssh/claude_ops_ed25519
+    IdentitiesOnly yes
+```
+
+Test:
+
+```bash
+ssh hefstai-ops status
+ssh hefstai-ops "logs agent 20"
+ssh hefstai-ops "status; id"     # must print "refused"
+```
+
+An AI agent uses it from Claude Code on your computer (locally or through Remote Control): it runs `ssh hefstai-ops <command>`. Cloud sessions cannot reach SSH and never hold this key.
+
+### Audit, update and revoke
+
+```bash
+sudo journalctl -t lab-ops --since today            # every call and every refusal
+sudo bash infra/ops/install.sh                      # after a git pull: update the scripts, keep the key
+sudo rm /home/claude-ops/.ssh/authorized_keys       # revoke the key at once
+sudo userdel -r claude-ops && sudo rm /etc/sudoers.d/lab-ops /etc/lab-ops.conf /usr/local/bin/lab-ops /usr/local/bin/lab-ops-gate   # remove everything
+```
+
+Adding a command means changing `lab-ops` in a pull request, reviewing it, then running the installer again. Commands that change anything (deploy, rollback) are not part of this gate.
