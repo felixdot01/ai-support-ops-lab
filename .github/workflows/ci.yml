@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff==0.17.6
-      - run: ruff check --output-format github agent rag infra
+      - run: ruff check --output-format github agent rag infra bizapi
       - name: Shell scripts (shellcheck)
         run: shellcheck $(find infra -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
 
@@ -63,9 +63,13 @@ jobs:
           cache-dependency-path: |
             agent/requirements.txt
             rag/requirements.txt
-      - run: pip install -r rag/requirements.txt -r agent/requirements.txt pytest==9.2.0
+            bizapi/requirements.txt
+      - run: pip install -r rag/requirements.txt -r agent/requirements.txt -r bizapi/requirements.txt pytest==9.2.0
       - name: Agent tests (fake Claude, no network)
         working-directory: agent
+        run: python -m pytest -q
+      - name: Business API tests (simulated API, no network)
+        working-directory: bizapi
         run: python -m pytest -q
       - name: RAG tests (with a throwaway pgvector database)
         working-directory: rag
@@ -96,9 +100,9 @@ jobs:
           ./gitleaks git --redact --no-banner .
       - run: pip install bandit==1.9.4 pip-audit==2.10.1
       - name: Static analysis (bandit)
-        run: bandit -q -r agent/hefstai_agent rag/hefstai_rag
+        run: bandit -q -r agent/hefstai_agent rag/hefstai_rag bizapi/hefstai_bizapi
       - name: Dependency vulnerabilities (pip-audit)
-        run: pip-audit -r agent/requirements.txt -r rag/requirements.txt
+        run: pip-audit -r agent/requirements.txt -r rag/requirements.txt -r bizapi/requirements.txt
 
   docker:
     name: Docker builds
