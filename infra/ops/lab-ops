@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# lab-ops: fixed, read-only diagnostics for the lab VPS.
+#
+# Installed as /usr/local/bin/lab-ops (root:root, 0755) by install.sh and run through
+# sudo by the claude-ops user, whose SSH key can run nothing but lab-ops-gate.
+# Every subcommand is read-only. Arguments are matched against fixed lists; nothing
+# from the caller reaches a shell, a SQL string or a file path.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+
+CONF=${LAB_OPS_CONF:-/etc/lab-ops.conf}
+# shellcheck source=/dev/null
+[[ -r "$CONF" ]] && . "$CONF"
+LAB_DIR=${LAB_DIR:?set LAB_DIR in $CONF}              # e.g. /home/<user>/lab
+BACKUP_DIR=${BACKUP_DIR:-$(dirname "$LAB_DIR")/backups}
+REPO_DIR=${REPO_DIR:-$LAB_DIR/ai-support-ops-lab}
+MAX_LINES=500
+
+usage() {
+  cat <<'USAGE'
+lab-ops <command>          read-only diagnostics, output filtered for secrets
+  status                   containers, image, state, health
+  health                   agent /healthz and Chatwoot HTTP status (loopback)
+  logs <service> [lines]   last lines (default 100, max 500); service: agent rails sidekiq postgres redis caddy
+  resources                disk, memory, load, Docker disk use
+  versions                 image, version label and digest per container; deployed git commit
+  backup-status            newest backup set, its age and size, number of sets
+  cost-today               approximate model spend in the last 24 h from agent logs
+  kb-stats                 chunks per article in hefstai_kb
+  help                     this text
+USAGE
+}
+
+# Best-effort masking of secrets and personal data in anything printed.
+redact() {
+  sed -E \
+    -e 's/([Bb]earer|[Tt]oken) +[^" ,;&]+/\1 [REDACTED]/g' \
+    -e 's/([Aa]uthorization|[Aa]pi[_-]?[Kk]ey|[Aa]ccess[_-]?[Tt]oken|api_access_token)([" :=]+)[^" ,;&]+/\1\2[REDACTED]/g' \
+    -e 's/((token|secret|password|passwd|signature|key)=)[^&" ,;]+/\1[REDACTED]/Ig' \
+    -e 's/("(token|secret|password|signature|website_token|pubsub_token|hmac[a-z_]*)" *: *")[^"]+"/\1[REDACTED]"/Ig' \
+    -e 's/sk-ant-[A-Za-z0-9_-]+/[REDACTED]/g' \
+    -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[EMAIL]/g' \
+    -e 's/\b(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}\b/[IP]/g' \
+    -e 's/\b[A-Fa-f0-9]{32,}\b/[HEX]/g' \
+    -e 's/\b[A-Za-z0-9_-]{40,}\b/[LONG]/g'
+}
+
+# container id of a compose service, or empty
+cid() { docker ps -q --filter "label=com.docker.compose.service=$1" | head -n 1; }
+
+cmd_status() {
+  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}' | sort | column -t -s $'\t'
+}
+
+cmd_health() {
+  local agent rails
+  agent=$(curl -s -m 5 http://127.0.0.1:8100/healthz || echo "unreachable")
+  rails=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:3000/ || echo "unreachable")
+  echo "agent  /healthz: $agent"
+  echo "chatwoot HTTP:   $rails"
+}
+
+cmd_logs() {
+  local service=${1:-} lines=${2:-100} id
+  case "$service" in
+    agent|rails|sidekiq|postgres|redis|caddy) ;;
+    *) echo "logs: service must be one of agent rails sidekiq postgres redis caddy" >&2; exit 2 ;;
+  esac
+  if ! [[ "$lines" =~ ^[1-9][0-9]{0,2}$ ]] || (( lines > MAX_LINES )); then
+    echo "logs: lines must be 1 to $MAX_LINES" >&2
+    exit 2
+  fi
+  id=$(cid "$service")
+  [[ -n "$id" ]] || { echo "logs: no running container for $service" >&2; exit 1; }
+  docker logs --tail "$lines" "$id" 2>&1 | redact
+}
+
+cmd_resources() {
+  df -h / "$(dirname "$LAB_DIR")" 2>/dev/null | awk '!seen[$0]++'
+  echo
+  free -m
+  echo
+  uptime
+  echo
+  docker system df
+}
+
+cmd_versions() {
+  local id
+  for id in $(docker ps -q); do
+    docker inspect --format \
+      '{{.Name}}	{{.Config.Image}}	{{index .Config.Labels "org.opencontainers.image.version"}}	{{.Image}}' "$id" \
+      | sed 's|^/||'
+  done | sort | column -t -s $'\t'
+  echo
+  if [[ -d "$REPO_DIR/.git" ]]; then
+    # git runs as the checkout's owner, never as root, so repository config cannot run code as root
+    local owner
+    owner=$(stat -c %U "$REPO_DIR")
+    echo "repo checkout: $(runuser -u "$owner" -- git -C "$REPO_DIR" --no-pager log -1 --format='%h %cs %s' | redact)"
+    echo "branch:        $(runuser -u "$owner" -- git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)"
+  fi
+}
+
+cmd_backup_status() {
+  local sets newest ts age_h
+  shopt -s nullglob
+  sets=("$BACKUP_DIR"/SHA256SUMS-*)
+  if (( ${#sets[@]} == 0 )); then
+    echo "no backup sets in $BACKUP_DIR"
+    return 0
+  fi
+  newest=${sets[-1]}
+  ts=${newest##*/SHA256SUMS-}
+  age_h=$(( ($(date +%s) - $(stat -c %Y "$newest")) / 3600 ))
+  echo "sets kept:  ${#sets[@]}"
+  echo "newest set: $ts (${age_h} h ago)"
+  for f in "$BACKUP_DIR"/*-"$ts".dump "$BACKUP_DIR"/*-"$ts".tar.gz; do
+    printf '  %-48s %s\n' "${f##*/}" "$(du -h "$f" | cut -f1)"
+  done
+  (( age_h <= 60 )) || echo "WARNING: newest backup is older than 60 h"
+}
+
+cmd_cost_today() {
+  local id
+  id=$(cid agent)
+  [[ -n "$id" ]] || { echo "no running agent container" >&2; exit 1; }
+  docker logs --since 24h "$id" 2>&1 \
+    | grep -oE '"(triage_)?cost_usd": [0-9.e-]+' \
+    | awk '{s += $2; n++} END {printf "USD %.4f over %d model calls in the last 24 h\n", s, n}'
+}
+
+cmd_kb_stats() {
+  local id
+  id=$(cid postgres)
+  [[ -n "$id" ]] || { echo "no running postgres container" >&2; exit 1; }
+  docker exec -i "$id" psql -U postgres -d hefstai_kb -v ON_ERROR_STOP=1 -P pager=off -c \
+    "SELECT article_id, count(*) AS chunks FROM kb_chunks GROUP BY 1 ORDER BY 1;"
+}
+
+main() {
+  local cmd=${1:-help}
+  shift || true
+  case "$cmd" in
+    status)        (( $# == 0 )) || exit 2; cmd_status ;;
+    health)        (( $# == 0 )) || exit 2; cmd_health ;;
+    logs)          (( $# <= 2 )) || exit 2; cmd_logs "$@" ;;
+    resources)     (( $# == 0 )) || exit 2; cmd_resources ;;
+    versions)      (( $# == 0 )) || exit 2; cmd_versions ;;
+    backup-status) (( $# == 0 )) || exit 2; cmd_backup_status ;;
+    cost-today)    (( $# == 0 )) || exit 2; cmd_cost_today ;;
+    kb-stats)      (( $# == 0 )) || exit 2; cmd_kb_stats ;;
+    help|-h|--help) usage ;;
+    *) echo "unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+  esac
+}
+
+main "$@"
