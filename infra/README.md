@@ -24,3 +24,7 @@ Not committed: `~/lab/caddy/site/widget-test.html`, because the Chatwoot widget 
 - Add a `caddy_config:/config` volume so Caddy's autosaved config survives container recreation
 
 Known gap: the Chatwoot image uses the unpinned `:latest` tag. Pinning a version is planned.
+
+## Read-only operations gate
+
+[`ops/`](ops/) holds `lab-ops` (fixed read-only diagnostics), `lab-ops-gate` (the forced command for the `claude-ops` SSH key), the sudoers rule and the installer. Tests: `python -m pytest -q infra/ops/tests`. How to install and revoke: [runbook](../docs/runbook.md#read-only-access-for-ai-agents-lab-ops).
