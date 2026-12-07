@@ -13,7 +13,9 @@ Current design: [docs/architecture.md](docs/architecture.md). Decisions: [docs/d
 | Path | What it is |
 |---|---|
 | `agent/` | Support agent (FastAPI): webhook, answer, triage, routing, limits, evaluations |
-| `rag/` | Knowledge-base indexer and retrieval (fastembed, pgvector) |
+| `rag/` | Knowledge-base indexer and retrieval (fastembed, pgvector), hybrid search |
+| `bizapi/` | Simulated business API for Lab 4 (account, plan, usage, invoices, refund requests that wait for a person) |
+| `e2e/` | The 20 end-to-end conversations (`python -m pytest -q e2e`) |
 | `kb/articles/` | The 20 help-center articles (source of truth for answers) |
 | `infra/` | Sanitized copies of the server's Chatwoot and Caddy config; backup scripts; the read-only `lab-ops` gate |
 | `docs/` | Lab write-ups, runbook, architecture, decisions (ADRs) |
@@ -24,11 +26,13 @@ Run from the repository root, Python 3.12 or later:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -r rag/requirements.txt -r agent/requirements.txt pytest==9.2.0 ruff
+pip install -r rag/requirements.txt -r agent/requirements.txt -r bizapi/requirements.txt pytest==9.2.0 ruff
 (cd agent && python -m pytest -q)     # unit tests, fake Claude, no network
 (cd rag && python -m pytest -q)       # DB tests skip unless KB_TEST_DATABASE_URL is set
+(cd bizapi && python -m pytest -q)    # simulated business API
+python -m pytest -q e2e               # 20 end-to-end conversations, scripted Claude, free
 python -m pytest -q -p no:cacheprovider infra/ops/tests   # read-only ops gate
-ruff check agent rag infra
+ruff check agent rag infra bizapi e2e
 ```
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same tests (with a throwaway pgvector database), ruff, bandit, pip-audit, gitleaks and the Docker builds on every pull request. A change is not done until CI is green.

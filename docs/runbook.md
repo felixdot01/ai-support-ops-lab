@@ -213,6 +213,12 @@ The same steps rotate `CHATWOOT_BOT_TOKEN` (reset it on the bot in Chatwoot) and
 | Conversations move to *open* with a Chatwoot note that the bot failed, and no bot reply | The webhook failed (agent down, error response or Cloudflare 429) and Chatwoot handed the conversation to the team; check `docker compose ps`, the agent logs and the Cloudflare security events |
 | Hand-off message in the wrong language | Language comes from the customer's text; very short messages ("ok") default to English |
 
+## Lab 4 flow: turn on and off
+
+Off by default. Order for a first deployment, each step approved by the maintainer: new backup; tag the current images for rollback (`docker tag hefstai-agent:local hefstai-agent:lab3-rollback`, same for `hefstai-rag:local`); rebuild the rag image and run the indexer once so `kb_chunks` gets the `tsv` column and index (adds a column, deletes nothing); enter `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` with `scripts/set-secret.sh`; set `GRAPH_ENABLED=true` and `LANGFUSE_ENABLED=true` in `agent/.env`; rebuild and `docker compose up -d`; send a pricing question, a request for a person and a refund request from the widget; check the traces in Langfuse (one per message, no message text).
+
+Turn off: set both flags to `false` in `agent/.env` and run `docker compose up -d` (the container is recreated; the Lab 3 flow runs again). If the image itself is the problem, retag the rollback image as `hefstai-agent:local` and recreate. The `tsv` column does not affect the old flow. See [Lab 4](lab-04-rag-agent.md#turning-it-on).
+
 ## Read-only access for AI agents (lab-ops)
 
 An AI agent can diagnose the server without a shell: the `claude-ops` user's SSH key can only run [`lab-ops-gate`](../infra/ops/lab-ops-gate), which accepts a fixed list of read-only commands, writes an audit line to syslog and runs [`lab-ops`](../infra/ops/lab-ops) through `sudo`. `claude-ops` has no password, no shell access, no other `sudo` rule and is not in the `docker` group. Log output is filtered for tokens, keys, emails and IP addresses (best effort); Chatwoot's `rails` and `sidekiq` logs can still contain customer text, which is acceptable here because the lab only has test conversations. Why this design: [Decision 005](decisions/005-ai-assisted-workflow.md).

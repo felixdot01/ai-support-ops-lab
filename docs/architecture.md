@@ -1,6 +1,6 @@
 # Architecture
 
-Current design of the lab, Labs 1 to 3. Lab 4 is in progress on its own branch and will update this page when it merges. Each lab doc has the detail; this page is the one place that shows how the parts fit.
+Current design of the lab, Labs 1 to 3, plus the opt-in Lab 4 flow described at the end. Each lab doc has the detail; this page is the one place that shows how the parts fit.
 
 ## Runtime
 
@@ -54,3 +54,7 @@ How code gets from a change to the server, and what an AI agent may do at each s
 2. A pull request runs CI: tests (with a throwaway pgvector database), ruff, bandit, pip-audit, gitleaks, Docker builds.
 3. The maintainer reviews and merges.
 4. Deployment is manual on the VPS, following the [runbook](runbook.md).
+
+## Lab 4 flow (opt-in, off by default)
+
+With `GRAPH_ENABLED=true` the agent replaces its linear decision with a LangGraph flow: guard, triage, gate, policy, hybrid retrieval, answer, a groundedness check by a second model, and a hand-off with a richer private note. A simulated business API (`bizapi/`, not deployed) supplies account facts and opens refund requests that always wait for a person. Traces go to Langfuse Cloud with ids, enums, tokens, cost and timings only. Details, the graph diagram and the escalation matrix: [Lab 4](lab-04-rag-agent.md); models and flags: [Decision 006](decisions/006-lab4-models-and-flags.md). Nothing in this section runs on the server until the flags are turned on.

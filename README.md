@@ -77,7 +77,8 @@ flowchart LR
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
 - [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
-- [ ] Later labs: observability, quality assurance
+- [ ] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; built and tested with scripted models, **not deployed** (off by default)
+- [ ] Later labs: quality assurance
 - [ ] Portfolio packaging
 
 Backups: a [script](infra/backup/backup.sh) run every 2 days, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
@@ -117,12 +118,14 @@ Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main 
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
 - [Lab 2: Evaluation](docs/lab-02-evaluation.md)
+- [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 3: Triage and routing](docs/lab-03-triage.md)
 - [Lab 3: Triage evaluation](docs/lab-03-evaluation.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
+- [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
 - [Decision 004: Model for triage](docs/decisions/004-triage-model.md)
 - [Decision 005: AI-assisted development workflow](docs/decisions/005-ai-assisted-workflow.md)
 - [Security and publishing hygiene](SECURITY.md)
