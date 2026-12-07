@@ -1,0 +1,56 @@
+# Architecture
+
+Current design of the lab, Labs 1 to 3. Lab 4 is in progress on its own branch and will update this page when it merges. Each lab doc has the detail; this page is the one place that shows how the parts fit.
+
+## Runtime
+
+```mermaid
+flowchart LR
+    C[Customer<br/>website widget] -->|HTTPS| CF[Cloudflare<br/>proxy, SSL Full,<br/>webhook rules]
+    H[Human agent] -->|HTTPS| CF
+    CF --> CD[Caddy 2<br/>tls internal]
+    subgraph VPS[Hostinger KVM 2, Ubuntu 24.04, Docker, UFW 22/80/443]
+        CD -->|127.0.0.1:3000| CW[Chatwoot<br/>Rails + Sidekiq]
+        CD -->|POST /hooks/chatwoot<br/>127.0.0.1:8100| AG[Support agent<br/>FastAPI]
+        CW --- RD[(Redis)]
+        CW --- PG1[(chatwoot_production)]
+        AG -->|role kb_app, top 5 sections| PG2[(hefstai_kb<br/>pgvector)]
+        ING[RAG indexer<br/>run on demand] -->|local embeddings| PG2
+        KB[kb/articles] --> ING
+        AG -->|agent-bot token<br/>reply, labels, priority, team, hand-off| CW
+        subgraph PG[Postgres 16 + pgvector, 127.0.0.1:5432]
+            PG1
+            PG2
+        end
+    end
+    CW -->|bot webhook, HMAC-signed| CF
+    AG -->|answer and triage| LLM[Anthropic API<br/>Claude Haiku 5.5]
+```
+
+## Components
+
+| Component | Where | Listens on | Talks to | Docs |
+|---|---|---|---|---|
+| Cloudflare | Edge | Public | Caddy | [Lab 1](lab-01-infrastructure.md) |
+| Caddy 2 | `~/lab/caddy`, host network | 80, 443 | Chatwoot, agent | [infra](../infra/README.md) |
+| Chatwoot (Rails, Sidekiq) | `~/lab/chatwoot` | 127.0.0.1:3000 | Postgres, Redis, agent webhook | [Lab 1](lab-01-infrastructure.md) |
+| Postgres 16 + pgvector | Chatwoot compose project | 127.0.0.1:5432 | | [Decision 002](decisions/002-local-embeddings.md) |
+| Redis | Chatwoot compose project | 127.0.0.1:6379 | | [Lab 1](lab-01-infrastructure.md) |
+| RAG indexer | `rag/`, run with `docker compose run` | | `hefstai_kb` | [Lab 2 RAG](lab-02-knowledge-base-rag.md) |
+| Support agent | `agent/`, hardened container, host network | 127.0.0.1:8100 | `hefstai_kb`, Chatwoot API, Anthropic API | [Lab 2 agent](lab-02-agent.md), [Lab 3](lab-03-triage.md) |
+
+## Trust boundaries
+
+- **Public surface**: the Chatwoot web app and one webhook path, `POST /hooks/chatwoot`, checked by Cloudflare rules, Caddy (POST only, 64 KB) and the agent (HMAC signature and timestamp window).
+- **Loopback only**: Postgres, Redis, Rails and the agent never listen on a public interface.
+- **Credentials**: each service has its own `.env` (mode 600) on the server. The agent has the agent-bot token, not an admin token, and the KB role `kb_app`, not `postgres`.
+- **Cost**: a daily budget in the agent and a monthly limit in the Anthropic Console.
+
+## Development and delivery
+
+How code gets from a change to the server, and what an AI agent may do at each step: [Decision 005](decisions/005-ai-assisted-workflow.md).
+
+1. Work on a dedicated branch; agents follow [AGENTS.md](../AGENTS.md).
+2. A pull request runs CI: tests (with a throwaway pgvector database), ruff, bandit, pip-audit, gitleaks, Docker builds.
+3. The maintainer reviews and merges.
+4. Deployment is manual on the VPS, following the [runbook](runbook.md).
