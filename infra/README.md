@@ -28,6 +28,7 @@ Known gap: the Chatwoot image uses the unpinned `:latest` tag. Pinning a version
 ## Backups
 
 [`backup/backup.sh`](backup/backup.sh) and [`backup/restore-check.sh`](backup/restore-check.sh) are run on the server from the repository checkout (`~/lab/ai-support-ops-lab`). How and when: [runbook](../docs/runbook.md#backup).
+
 ## Read-only operations gate
 
 [`ops/`](ops/) holds `lab-ops` (fixed read-only diagnostics), `lab-ops-gate` (the forced command for the `claude-ops` SSH key), the sudoers rule and the installer. Tests: `python -m pytest -q infra/ops/tests`. How to install and revoke: [runbook](../docs/runbook.md#read-only-access-for-ai-agents-lab-ops).
