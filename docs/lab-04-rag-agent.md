@@ -89,6 +89,8 @@ The private note in the graph flow holds: the reason, a one-line summary, the la
 
 One trace per customer message, one observation per node. The triage, answer and verification nodes are generations with model, token usage, cost and latency, so Haiku and Sonnet can be compared on real traffic. What leaves the agent is an allowlist of ids, enums, counts, tokens, cost and timings, plus a mask that redacts any long string. Customer text, replies, drafts, notes and customer data never leave. A tracing failure never reaches the customer flow. LangSmith tracing is disabled.
 
+The Anthropic SDK also emits its own `anthropic.messages` span for every call. Langfuse exports it by default, so on the first real deployment each call and its cost showed up twice (the dashboard total was 2x the sum of the calls). The tracer now exports only its own spans (`export_only_our_spans`).
+
 ## Languages
 
 The hand-off language comes from the triage model, then from a word-list guess, and any language other than Portuguese gets English. Customer-facing copy exists in both languages for hand-offs and refunds; private notes are always in English, for the team. The answer model replies in the customer's language, and the source line says `Fonte` or `Source`. Human requests are recognised in both languages.
@@ -135,6 +137,10 @@ Because the models are scripted, these tests prove the flow, the rules, the copy
 ## Cost
 
 Estimated, not measured: about USD 0.003 per answered message (triage and answer on Haiku 5.5 at USD 0.10 / 0.50 per million tokens, verification on Sonnet 5.5 at USD 2 / 10, prices checked against the [official price list](https://platform.claude.com/docs/en/about-claude/pricing) on 7 December 2026). Hand-offs decided before retrieval cost one triage call. Measure the real figures in Langfuse after a deployment.
+
+Measured on 7 December 2026 with 3 real widget messages (Langfuse, per call): a pricing question answered with a grounded citation cost USD 0.0043 and took 6.1 s (triage 0.00016, answer 0.0003, verification on Sonnet 0.0038 and 2.0 s); each hand-off (a request for a person, a refund request) cost about USD 0.00016 and took 0.6 to 1.0 s.
+
+Hybrid retrieval on the 20 articles (`eval_hybrid`, 40 questions): it ties the vector search (EN hit@1 23/24, hit@3 24/24; PT 16/16) and the keyword search alone is weak (EN 18/24 at hit@1, PT 6/16, because the articles are English). The value of the keyword leg is exact terms, not measured accuracy on this set.
 
 ## Turning it on
 
