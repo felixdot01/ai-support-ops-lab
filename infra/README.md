@@ -4,7 +4,7 @@ Sanitized reference copies of the server configuration. Secrets live only in `.e
 
 | File | Server path | Notes |
 |---|---|---|
-| [`chatwoot/docker-compose.yaml`](chatwoot/docker-compose.yaml) | `~/lab/chatwoot/docker-compose.yaml` | Chatwoot's official `docker-compose.production.yaml`, saved as `docker-compose.yaml` so `docker compose` finds it, with one change: `POSTGRES_PASSWORD=${POSTGRES_PASSWORD}` (see the troubleshooting case in [Lab 1](../docs/lab-01-infrastructure.md)). All ports bound to `127.0.0.1` |
+| [`chatwoot/docker-compose.yaml`](chatwoot/docker-compose.yaml) | `~/lab/chatwoot/docker-compose.yaml` | Chatwoot's official `docker-compose.production.yaml`, saved as `docker-compose.yaml` so `docker compose` finds it, with three changes: `POSTGRES_PASSWORD=${POSTGRES_PASSWORD}` (see the troubleshooting case in [Lab 1](../docs/lab-01-infrastructure.md)), images pinned by digest, and the obsolete `version: '3'` line removed. All ports bound to `127.0.0.1` |
 | [`caddy/Caddyfile`](caddy/Caddyfile) | `~/lab/caddy/Caddyfile` | `tls internal`; serves `/widget-test.html` from `/srv`, proxies everything else to `127.0.0.1:3000` |
 | [`caddy/docker-compose.yaml`](caddy/docker-compose.yaml) | `~/lab/caddy/docker-compose.yaml` | Caddy 2 with `network_mode: host` |
 
@@ -23,7 +23,7 @@ Not committed: `~/lab/caddy/site/widget-test.html`, because the Chatwoot widget 
 - Mount the Caddyfile read-only (`./Caddyfile:/etc/caddy/Caddyfile:ro`) and `./site:/srv:ro`
 - Add a `caddy_config:/config` volume so Caddy's autosaved config survives container recreation
 
-Known gap: the Chatwoot image uses the unpinned `:latest` tag. Pinning a version is planned.
+Images are pinned by digest (see the runbook, [Pinned versions](../docs/runbook.md#pinned-versions)).
 
 ## Backups
 
