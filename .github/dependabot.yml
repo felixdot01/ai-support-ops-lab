@@ -1,0 +1,16 @@
+# Weekly update pull requests for pinned dependencies. Each one runs CI before review.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/agent", "/rag"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directories: ["/agent", "/rag"]
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
