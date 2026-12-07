@@ -12,7 +12,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from hefstai_agent.service import IncomingMessage, SupportAgent
 from hefstai_agent.tracing import (
-    LangfuseTracer, NullTracer, build_tracer, mask_long_strings, node_usage, safe_metadata,
+    LangfuseTracer, NullTracer, build_tracer, export_only_our_spans, mask_long_strings, node_usage, safe_metadata,
 )
 
 SECRET_TEXT = "my card 4111 1111 1111 1111 was charged twice, call Ana Souza at ana@example.test"
@@ -184,3 +184,11 @@ def test_build_tracer_wiring(settings, monkeypatch):
     t = build_tracer(on, {"LANGFUSE_PUBLIC_KEY": "pk-test", "LANGFUSE_SECRET_KEY": "sk-test"})
     assert isinstance(t, LangfuseTracer)
     t.client.shutdown()
+
+
+def test_spans_from_other_libraries_are_not_exported():
+    """The Anthropic SDK emits its own span per call; exporting it would double the cost in the dashboards."""
+    from types import SimpleNamespace as NS
+    assert export_only_our_spans(NS(instrumentation_scope=NS(name="langfuse-sdk")))
+    assert not export_only_our_spans(NS(instrumentation_scope=NS(name="anthropic")))
+    assert not export_only_our_spans(NS(instrumentation_scope=None))
