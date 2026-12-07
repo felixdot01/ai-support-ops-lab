@@ -30,26 +30,62 @@ Caddy is in its own directory, with the same commands.
 
 ## Backup
 
+Every 2 days, by hand (or from cron, below). The script dumps `chatwoot_production` and `hefstai_kb` (pg_dump custom format), archives Chatwoot's uploaded files, checks each dump with `pg_restore --list`, writes SHA-256 checksums and keeps the newest 7 sets (about two weeks). Details at the top of [`backup.sh`](../infra/backup/backup.sh).
+
 ```bash
-mkdir -p ~/backups && chmod 700 ~/backups
-docker compose exec -T postgres pg_dump -U postgres chatwoot_production \
-  | gzip > ~/backups/chatwoot-$(date +%F).sql.gz
+cd ~/lab/ai-support-ops-lab && git pull
+bash infra/backup/backup.sh
 ls -lh ~/backups
 ```
 
-Pending: schedule with cron and copy offsite. Never commit backups.
+Settings, all optional: `KEEP=7`, `BACKUP_DIR=~/backups`, `CHATWOOT_DIR=~/lab/chatwoot`, `STORAGE_VOLUME=chatwoot_storage_data` (check the name with `docker volume ls | grep storage`).
+
+`.env` files are not in the backup: keep the secrets in your password manager. Never commit backups.
+
+### Copy offsite
+
+From your own computer, not the server, so the copy survives losing the VPS:
+
+```bash
+mkdir -p ~/hefstai-backups && chmod 700 ~/hefstai-backups
+rsync -av <user>@<VPS_IP>:backups/ ~/hefstai-backups/
+cd ~/hefstai-backups && for f in SHA256SUMS-*; do sha256sum -c "$f"; done
+```
+
+The dumps contain customer conversations: keep that folder on an encrypted disk.
+
+### Schedule (optional)
+
+To run it automatically every 2 days at 03:17 server time, `crontab -e` and add:
+
+```
+17 3 */2 * * bash $HOME/lab/ai-support-ops-lab/infra/backup/backup.sh >> $HOME/backups/backup.log 2>&1
+```
 
 ## Restore
 
-Test on a spare instance first when possible.
+### Check a backup (safe, run after the first backup and then monthly)
+
+Restores one dump into a scratch database, counts tables and rows, then drops it. The live databases are not touched.
+
+```bash
+bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/hefstai_kb-<timestamp>.dump
+bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/chatwoot_production-<timestamp>.dump
+```
+
+### Real restore (replaces live data)
+
+Take a fresh backup first, then, from `~/lab/chatwoot`:
 
 ```bash
 docker compose stop rails sidekiq
-gunzip -c ~/backups/chatwoot-YYYY-MM-DD.sql.gz | docker compose exec -T postgres psql -U postgres -d chatwoot_production
+docker compose exec -T postgres dropdb -U postgres chatwoot_production
+docker compose exec -T postgres createdb -U postgres chatwoot_production
+docker compose exec -T postgres pg_restore -U postgres --no-owner -d chatwoot_production < ~/backups/chatwoot_production-<timestamp>.dump
 docker compose start rails sidekiq
 ```
 
-For a clean restore, drop and recreate the database first.
+`hefstai_kb` can be rebuilt from Git instead (it only holds the indexed articles): `create-kb-database.sh` and `ingest`, as in [Knowledge base and RAG](#knowledge-base-and-rag-lab-2). To restore the dump instead, stop the agent (`cd ~/lab/ai-support-ops-lab/agent && docker compose stop`), recreate the database with `createdb -U postgres -O kb_app hefstai_kb` and `psql -U postgres -d hefstai_kb -c "CREATE EXTENSION vector"` (only a superuser can create it), then run `pg_restore -U postgres --no-owner --role=kb_app -d hefstai_kb` with the dump on stdin, so the tables belong to `kb_app` again, and start the agent. Uploaded files: `docker run --rm -v chatwoot_storage_data:/data -i --entrypoint tar pgvector/pgvector:pg16 -C /data -xzf - < ~/backups/chatwoot-storage-<timestamp>.tar.gz` with Rails and Sidekiq stopped.
 
 ## Update
 
@@ -97,11 +133,7 @@ Check the index from the Chatwoot directory (`~/lab/chatwoot`):
 docker compose exec postgres psql -U postgres -d hefstai_kb -c "SELECT article_id, count(*) FROM kb_chunks GROUP BY 1 ORDER BY 1;"
 ```
 
-Backup of the knowledge-base database (separate from the Chatwoot dump):
-
-```bash
-docker compose exec -T postgres pg_dump -U postgres hefstai_kb | gzip > ~/backups/hefstai_kb-$(date +%F).sql.gz
-```
+The knowledge-base database is included in the [backup](#backup).
 
 | Symptom | Check |
 |---|---|

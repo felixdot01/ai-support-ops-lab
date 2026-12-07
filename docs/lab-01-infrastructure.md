@@ -1,6 +1,6 @@
 # Lab 1: Infrastructure and helpdesk
 
-Status: done. Open items: automated backups, offsite backup copy.
+Status: done. Backups were automated later with a [script](../infra/backup/backup.sh) ([runbook](runbook.md#backup)).
 
 ## Problem
 
@@ -95,7 +95,7 @@ A working, hardened, HTTPS helpdesk on my own domain for about EUR 11 to 12 per 
 ## Limitations
 
 - Cloudflare SSL mode is Full, not Full (Strict), because Caddy uses internal certificates
-- Backups are local only; automation and an offsite copy are pending
+- Backups were local and manual in this lab; a script, a restore check and an offsite copy came later ([runbook](runbook.md#backup))
 - The Chatwoot image uses the unpinned `:latest` tag, so updates can change behavior
 - No monitoring or alerting yet
 - UK datacenter

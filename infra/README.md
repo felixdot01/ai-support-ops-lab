@@ -24,3 +24,7 @@ Not committed: `~/lab/caddy/site/widget-test.html`, because the Chatwoot widget 
 - Add a `caddy_config:/config` volume so Caddy's autosaved config survives container recreation
 
 Known gap: the Chatwoot image uses the unpinned `:latest` tag. Pinning a version is planned.
+
+## Backups
+
+[`backup/backup.sh`](backup/backup.sh) and [`backup/restore-check.sh`](backup/restore-check.sh) are run on the server from the repository checkout (`~/lab/ai-support-ops-lab`). How and when: [runbook](../docs/runbook.md#backup).
