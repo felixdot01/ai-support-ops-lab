@@ -11,3 +11,5 @@ ignore = ["B905"]
 [lint.per-file-ignores]
 # tests use asserts, fixed fake secrets and md5 as a fake embedding, not for security
 "**/tests/**" = ["S101", "S105", "S106", "S107", "S311", "S324"]
+# the end-to-end conversations are tests too
+"e2e/**" = ["S101", "S105", "S106", "S107", "E402"]

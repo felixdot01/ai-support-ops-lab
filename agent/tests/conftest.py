@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "agent"))
 sys.path.insert(0, str(ROOT / "rag"))
 
 from hefstai_agent.config import Settings  # noqa: E402
+from hefstai_agent.groundedness import Groundedness, GroundednessOutcome  # noqa: E402
 from hefstai_agent.llm import AnswerResult, LLMOutcome  # noqa: E402
 from hefstai_agent.triage import Triage, TriageOutcome  # noqa: E402
 
@@ -57,6 +58,21 @@ def triage_result(**overrides):
                 sentiment="neutral", team="billing")
     base.update(overrides)
     return Triage(**base)
+
+
+class FakeVerifier:
+    """Stands in for the groundedness check. Default: a clean "supported" verdict."""
+
+    def __init__(self, verdict="supported", claims=(), error=None, exc=None):
+        self.verdict, self.claims, self.error, self.exc, self.calls = verdict, list(claims), error, exc, []
+
+    async def verify(self, question, draft, sections):
+        self.calls.append((question, draft, [s.article_id for s in sections]))
+        if self.exc:
+            raise self.exc
+        if self.error:
+            return GroundednessOutcome(None, 0, 0, 5, self.error)
+        return GroundednessOutcome(Groundedness(verdict=self.verdict, unsupported_claims=self.claims), 800, 30, 120)
 
 
 class FakeChatwoot:
