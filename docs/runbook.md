@@ -209,7 +209,7 @@ An AI agent can diagnose the server without a shell: the `claude-ops` user's SSH
 | `health` | agent `/healthz`, Chatwoot HTTP status |
 | `logs <service> [lines]` | last lines of `agent`, `rails`, `sidekiq`, `postgres`, `redis` or `caddy` (max 500), filtered |
 | `resources` | disk, memory, load, Docker disk use |
-| `versions` | image, version label and image id per container; deployed commit |
+| `versions` | image, version label and registry digest per container; running Chatwoot, Postgres, pgvector, Redis and Python versions; deployed commit |
 | `backup-status` | newest backup set, age, sizes; warns after 60 h |
 | `cost-today` | model spend in the last 24 h from the agent logs |
 | `kb-stats` | chunks per article in `hefstai_kb` |

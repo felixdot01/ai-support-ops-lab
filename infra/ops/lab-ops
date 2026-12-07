@@ -24,7 +24,7 @@ lab-ops <command>          read-only diagnostics, output filtered for secrets
   health                   agent /healthz and Chatwoot HTTP status (loopback)
   logs <service> [lines]   last lines (default 100, max 500); service: agent rails sidekiq postgres redis caddy
   resources                disk, memory, load, Docker disk use
-  versions                 image, version label and digest per container; deployed git commit
+  versions                 image, registry digest and running versions (Chatwoot, Postgres, pgvector, Redis, Python); deployed commit
   backup-status            newest backup set, its age and size, number of sets
   cost-today               approximate model spend in the last 24 h from agent logs
   kb-stats                 chunks per article in hefstai_kb
@@ -46,11 +46,14 @@ redact() {
     -e 's/\b[A-Za-z0-9_-]{40,}\b/[LONG]/g'
 }
 
+# align tab-separated columns (column ships with Ubuntu; plain output elsewhere)
+table() { if command -v column > /dev/null; then column -t -s $'\t'; else cat; fi; }
+
 # container id of a compose service, or empty
 cid() { docker ps -q --filter "label=com.docker.compose.service=$1" | head -n 1; }
 
 cmd_status() {
-  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}' | sort | column -t -s $'\t'
+  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}' | sort | table
 }
 
 cmd_health() {
@@ -86,13 +89,30 @@ cmd_resources() {
   docker system df
 }
 
-cmd_versions() {
+# run one fixed, read-only command inside a compose service's container
+in_service() {
   local id
+  id=$(cid "$1")
+  shift
+  [[ -n "$id" ]] || { echo "not running"; return 0; }
+  docker exec "$id" "$@" 2>/dev/null | head -n 1 || echo "unknown"
+}
+
+cmd_versions() {
+  local id image
   for id in $(docker ps -q); do
-    docker inspect --format \
-      '{{.Name}}	{{.Config.Image}}	{{index .Config.Labels "org.opencontainers.image.version"}}	{{.Image}}' "$id" \
-      | sed 's|^/||'
-  done | sort | column -t -s $'\t'
+    image=$(docker inspect --format '{{.Image}}' "$id")
+    printf '%s\t%s\t%s\n' \
+      "$(docker inspect --format '{{.Name}}	{{.Config.Image}}' "$id" | sed 's|^/||')" \
+      "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$id")" \
+      "$(docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}local build{{end}}' "$image")"
+  done | sort | table
+  echo
+  echo "chatwoot: $(in_service rails grep -m1 -E '^[[:space:]]*version:' /app/config/app.yml | sed -E 's/^[[:space:]]+//')"
+  echo "postgres: $(in_service postgres postgres --version)"
+  echo "pgvector: $(in_service postgres psql -U postgres -d hefstai_kb -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'")"
+  echo "redis:    $(in_service redis redis-server --version)"
+  echo "agent:    $(in_service agent python --version)"
   echo
   if [[ -d "$REPO_DIR/.git" ]]; then
     # git runs as the checkout's owner, never as root, so repository config cannot run code as root

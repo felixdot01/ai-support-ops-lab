@@ -17,6 +17,21 @@ FAKE_DOCKER = """#!/bin/sh
 case "$1" in
   ps) echo abc123 ;;
   logs) cat "$FAKE_LOG" ;;
+  inspect)
+    case "$3" in
+      *Labels*) echo "v1.2.3" ;;
+      *Name*) printf '/chatwoot-rails-1\\tchatwoot/chatwoot:latest\\n' ;;
+      *) echo "sha256:imageid" ;;
+    esac ;;
+  image) echo "chatwoot/chatwoot@sha256:0000" ;;
+  exec)
+    case "$3" in
+      grep) echo "  version: '4.1.0'" ;;
+      postgres) echo "postgres (PostgreSQL) 16.9" ;;
+      psql) echo "0.8.0" ;;
+      redis-server) echo "Redis server v=7.4.2" ;;
+      python) echo "Python 3.12.11" ;;
+    esac ;;
   *) exit 0 ;;
 esac
 """
@@ -103,3 +118,10 @@ def test_gate_refuses(request_):
     )
     assert r.returncode == 2
     assert r.stderr.startswith("refused")
+
+
+def test_versions_shows_digests_and_running_versions(lab):
+    out = lab("versions").stdout
+    assert "chatwoot/chatwoot@sha256:0000" in out
+    for expected in ("chatwoot: version: '4.1.0'", "PostgreSQL) 16.9", "pgvector: 0.8.0", "v=7.4.2", "Python 3.12.11"):
+        assert expected in out
