@@ -1,6 +1,6 @@
 """LangGraph version of the support flow. Same decisions and hand-off contract as SupportAgent.decide().
 
-    guard -> triage -> gate -> retrieve -> answer -> verify -> finalize
+    guard -> triage -> gate -> policy -> retrieve -> answer -> verify -> finalize
        each node can end the run early with an escalation (state["decision"] is set)
 
 Nodes only call the parts SupportAgent already owns (limits, budget, retrieval, Claude calls, triage), so
@@ -14,6 +14,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from .escalation import triage_verdict
 from .groundedness import GroundednessOutcome
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human
 
@@ -24,6 +25,7 @@ class GraphState(TypedDict, total=False):
     lang: str
     info: dict
     human: bool  # the customer asked for a person
+    triage: object  # Triage | None
     hits: list
     titles: list
     answer: object  # AnswerResult
@@ -66,10 +68,15 @@ def build_graph(agent):
             return {}
         outcome = await agent.classify(state["text"], state["info"])
         agent.triaged[state["msg"].message_id] = outcome  # SupportAgent.triage_and_route applies the routing
-        return {}
+        return {"triage": outcome.result if outcome else None}
 
     async def gate(state: GraphState) -> dict:
         return escalate(state, "human_requested") if state.get("human") else {}
+
+    async def policy(state: GraphState) -> dict:
+        """Escalation rules that need only the triage result. They run before retrieval and any answer call."""
+        verdict = triage_verdict(state.get("triage"))
+        return escalate(state, verdict.reason) if verdict else {}
 
     async def retrieve(state: GraphState) -> dict:
         hits = await asyncio.to_thread(agent.retrieve, state["text"][:2000], agent.s.retrieval_k)
@@ -143,11 +150,11 @@ def build_graph(agent):
         return {"decision": Decision("answer", "answered", reply, cited), "note": ""}
 
     g = StateGraph(GraphState)
-    for name, fn in (("guard", guard), ("triage", triage), ("gate", gate), ("retrieve", retrieve),
+    for name, fn in (("guard", guard), ("triage", triage), ("gate", gate), ("policy", policy), ("retrieve", retrieve),
                      ("answer", answer), ("verify", verify), ("finalize", finalize)):
         g.add_node(name, fn)
     g.set_entry_point("guard")
-    order = ["guard", "triage", "gate", "retrieve", "answer", "verify", "finalize"]
+    order = ["guard", "triage", "gate", "policy", "retrieve", "answer", "verify", "finalize"]
     for here, there in zip(order, order[1:]):
         if here == "triage":
             g.add_edge("triage", "gate")  # triage never ends the run
