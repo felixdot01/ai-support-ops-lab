@@ -1,0 +1,184 @@
+"""Harness for the end-to-end conversations: the real graph, the real business API (in process), the real
+knowledge-base articles, and scripted stand-ins for Claude, so a run is free and repeatable.
+
+Run the conversations:   python -m pytest -q e2e
+Print the result table:  python -m e2e.report
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+for sub in ("agent", "rag", "bizapi"):
+    sys.path.insert(0, str(ROOT / sub))
+
+import httpx2  # noqa: E402
+from hefstai_bizapi.app import create_app as create_bizapi  # noqa: E402
+from hefstai_rag.chunker import chunk_article, load_articles  # noqa: E402
+
+from hefstai_agent.bizapi import BizApiClient  # noqa: E402
+from hefstai_agent.config import Settings  # noqa: E402
+from hefstai_agent.groundedness import Groundedness, GroundednessOutcome  # noqa: E402
+from hefstai_agent.llm import AnswerResult, LLMOutcome  # noqa: E402
+from hefstai_agent.service import SupportAgent, parse_event  # noqa: E402
+from hefstai_agent.triage import Triage, TriageOutcome  # noqa: E402
+
+BIZ_KEY = "e2e-only-key-for-in-process-api"
+TEAMS = {"billing": 11, "technical": 12, "account": 13}
+ARTICLES = {a.id: a for a in load_articles(ROOT / "kb" / "articles")}
+
+
+def hit(article_id: str, similarity: float):
+    """The first section of a real help-center article, shaped like a retrieval hit."""
+    a = ARTICLES[article_id]
+    c = chunk_article(a)[0]
+    return SimpleNamespace(article_id=a.id, title=a.title, heading=c.heading, content=c.content,
+                           sensitive=a.sensitive, source_path=a.source_path, similarity=similarity)
+
+
+class ScriptedTriager:
+    def __init__(self, fields: dict | None):
+        self.fields, self.calls = fields, 0
+
+    async def classify(self, text):
+        self.calls += 1
+        return TriageOutcome(Triage(**self.fields), 500, 60, 100)
+
+
+class ScriptedAnswerer:
+    def __init__(self, fields: dict | None):
+        self.fields, self.calls = fields, 0
+
+    async def answer(self, question, hits):
+        self.calls += 1
+        return LLMOutcome(AnswerResult(**self.fields), 900, 120)
+
+
+class ScriptedVerifier:
+    def __init__(self, verdict: str, claims: list[str]):
+        self.verdict, self.claims, self.calls = verdict, claims, 0
+
+    async def verify(self, question, draft, sections):
+        self.calls += 1
+        return GroundednessOutcome(Groundedness(verdict=self.verdict, unsupported_claims=self.claims), 800, 30, 100)
+
+
+class RecordingChatwoot:
+    def __init__(self):
+        self.calls, self.sent, self.labels, self.priority, self.handoffs = [], [], [], None, 0
+
+    async def send_message(self, cid, content, private=False):
+        self.sent.append((content, private))
+
+    async def hand_off(self, cid):
+        self.handoffs += 1
+
+    async def add_labels(self, cid, labels):
+        self.labels += labels
+
+    async def set_priority(self, cid, priority):
+        self.priority = priority
+
+    async def assign_team(self, cid, team_id):
+        self.calls.append(("team", team_id))
+
+
+@dataclass
+class Turn:
+    text: str
+    expect: dict = field(default_factory=dict)
+
+
+@dataclass
+class Scenario:
+    id: str
+    title: str
+    lang: str
+    triage: dict
+    hits: list  # [(article_id, similarity)]
+    turns: list[Turn]
+    customer_id: str | None = "cus_001"
+    answer: dict | None = None
+    verdict: str = "supported"
+    claims: list = field(default_factory=list)
+    refund_requests: int | None = None  # how many refund requests the business API must hold at the end
+    tags: tuple = ()
+
+
+@dataclass
+class TurnResult:
+    decision: object
+    customer: str
+    note: str
+    labels: list
+    priority: str | None
+    handoffs: int
+
+
+@dataclass
+class RunResult:
+    turns: list[TurnResult]
+    answer_calls: int
+    verify_calls: int
+    triage_calls: int
+    refunds: list
+
+
+def triage_fields(**kw):
+    base = dict(language="en", intent="question", category="plans_pricing", urgency="low", sentiment="neutral",
+                team="billing")
+    base.update(kw)
+    return base
+
+
+def answer_fields(**kw):
+    base = dict(language="en", answer="", cited_article_ids=[], grounded=True, needs_human=False, is_complaint=False,
+                handoff_summary="")
+    base.update(kw)
+    return base
+
+
+def settings() -> Settings:
+    return Settings(chatwoot_base_url="http://chatwoot.test", chatwoot_account_id=1, chatwoot_bot_token="e2e-token",
+                    chatwoot_webhook_secret="e2e-secret", graph_enabled=True, triage_enabled=True, team_ids=TEAMS,
+                    min_similarity=0.34, max_replies_per_conversation_per_hour=100, max_replies_per_hour=1000)
+
+
+def webhook_event(text: str, message_id: int, customer_id: str | None) -> dict:
+    """The shape of a Chatwoot message_created webhook, as parse_event expects it."""
+    return {"event": "message_created", "id": message_id, "content": text, "message_type": "incoming",
+            "private": False, "conversation": {"id": 501, "status": "pending"},
+            "sender": {"identifier": customer_id} if customer_id else {}}
+
+
+async def run_scenario(s: Scenario) -> RunResult:
+    import asyncio
+
+    bizapp = create_bizapi(BIZ_KEY)
+    http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=bizapp), headers={"X-API-Key": BIZ_KEY},
+                              follow_redirects=False)
+    biz = BizApiClient("http://bizapi.test", BIZ_KEY, http=http)
+    chat = RecordingChatwoot()
+    hits = [hit(a, sim) for a, sim in s.hits]
+    triager, verifier = ScriptedTriager(s.triage), ScriptedVerifier(s.verdict, s.claims)
+    answerer = ScriptedAnswerer(s.answer or answer_fields(language=s.lang))
+    agent = SupportAgent(settings(), lambda q, k: hits, answerer, chat, triager, verifier=verifier, bizapi=biz)
+    results = []
+    for n, turn in enumerate(s.turns, start=1):
+        before = len(chat.sent)
+        chat.labels, chat.priority, chat.handoffs = [], None, 0
+        msg = parse_event(webhook_event(turn.text, 1000 + n, s.customer_id))
+        assert msg is not None, "the webhook payload must be accepted"
+        decision = await agent.handle(msg)
+        sent = chat.sent[before:]
+        results.append(TurnResult(decision, sent[0][0], sent[1][0] if len(sent) > 1 and sent[1][1] else "",
+                                  list(chat.labels), chat.priority, chat.handoffs))
+    refunds = []
+    if s.customer_id:
+        refunds = (await http.get(f"http://bizapi.test/customers/{s.customer_id}/refund-requests")).json()
+    await http.aclose()
+    await asyncio.sleep(0)
+    return RunResult(results, answerer.calls, verifier.calls, triager.calls, refunds)

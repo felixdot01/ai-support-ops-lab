@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff==0.17.6
-      - run: ruff check --output-format github agent rag infra bizapi
+      - run: ruff check --output-format github agent rag infra bizapi e2e
       - name: Shell scripts (shellcheck)
         run: shellcheck $(find infra -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
 
@@ -71,6 +71,8 @@ jobs:
       - name: Business API tests (simulated API, no network)
         working-directory: bizapi
         run: python -m pytest -q
+      - name: End-to-end conversations (real graph and business API, scripted Claude)
+        run: python -m pytest -q -p no:cacheprovider e2e
       - name: RAG tests (with a throwaway pgvector database)
         working-directory: rag
         run: python -m pytest -q -rs
