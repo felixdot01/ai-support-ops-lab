@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 
@@ -17,11 +18,15 @@ from .triage import TRIAGE_FIELDS
 log = logging.getLogger("hefstai_agent")
 
 
+CUSTOMER_ID = re.compile(r"^cus_[0-9]{1,10}$")
+
+
 @dataclass
 class IncomingMessage:
     conversation_id: int
     message_id: int
     text: str
+    customer_id: str | None = None  # business-API id from the Chatwoot contact identifier, never from message text
 
 
 def parse_event(payload: dict) -> IncomingMessage | None:
@@ -33,20 +38,23 @@ def parse_event(payload: dict) -> IncomingMessage | None:
     conversation = payload.get("conversation") or {}
     if conversation.get("status") != "pending":
         return None  # a human already owns the conversation
+    identifier = str((payload.get("sender") or {}).get("identifier") or "")
+    customer_id = identifier if CUSTOMER_ID.fullmatch(identifier) else None
     try:
-        return IncomingMessage(int(conversation["id"]), int(payload["id"]), str(payload.get("content") or ""))
+        return IncomingMessage(int(conversation["id"]), int(payload["id"]), str(payload.get("content") or ""), customer_id)
     except (KeyError, TypeError, ValueError):
         return None
 
 
 class SupportAgent:
-    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None):
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None, bizapi=None):
         self.s = settings
         self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
         self.answerer = answerer
         self.chatwoot = chatwoot
         self.triager = triager  # optional; None disables triage and routing
         self.verifier = verifier  # groundedness check, used by the graph flow only
+        self.bizapi = bizapi  # business API client, used by the graph flow only (refund requests)
         self.triaged: dict[int, object] = {}  # message id -> TriageOutcome | None, filled by the graph flow
         self.graph = None
         if settings.graph_enabled:
@@ -135,6 +143,8 @@ class SupportAgent:
             if decision.action == "escalate":
                 await self.chatwoot.send_message(msg.conversation_id, note, private=True)
             sla_risk = await self.triage_and_route(msg, decision, info)
+            if info.get("refund_high_value"):
+                await self.flag_high_value_refund(msg.conversation_id, info)
             if decision.action == "escalate" or sla_risk:
                 # an answered conversation at SLA risk also goes to people, who see it labelled and prioritised
                 info["sla_handoff"] = decision.action != "escalate"
@@ -181,6 +191,15 @@ class SupportAgent:
             info["routing_errors"] = errors
         return plan.sla_risk
 
+
+    async def flag_high_value_refund(self, conversation_id: int, info: dict) -> None:
+        """A refund above the limit is worked first: high priority and a label. Never raises."""
+        for name, call in (("priority", self.chatwoot.set_priority(conversation_id, "high")),
+                           ("label", self.chatwoot.add_labels(conversation_id, ["refund-over-50"]))):
+            try:
+                await call
+            except Exception as e:
+                info.setdefault("routing_errors", []).append(f"{name}:{type(e).__name__}")
 
     async def classify(self, text: str, info: dict):
         """Run the triage model with a timeout and record its cost. Returns the outcome, or None on a

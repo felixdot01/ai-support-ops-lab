@@ -38,6 +38,9 @@ class Settings:
     verifier_timeout_seconds: float = 20.0
     verifier_price_input_per_mtok: float = 2.00
     verifier_price_output_per_mtok: float = 10.00
+    # Business API (refund requests in the graph flow; empty = no refund request is created)
+    bizapi_base_url: str = ""
+    bizapi_api_key: str = field(default="", repr=False)
     # Retrieval and escalation
     retrieval_k: int = 5
     min_similarity: float = 0.34
@@ -86,6 +89,8 @@ def load_settings() -> Settings:
         verifier_timeout_seconds=float(env("VERIFIER_TIMEOUT_SECONDS", "20")),
         verifier_price_input_per_mtok=float(env("VERIFIER_PRICE_INPUT_PER_MTOK", "2.00")),
         verifier_price_output_per_mtok=float(env("VERIFIER_PRICE_OUTPUT_PER_MTOK", "10.00")),
+        bizapi_base_url=env("BIZAPI_BASE_URL", "").rstrip("/"),
+        bizapi_api_key=env("BIZAPI_API_KEY", ""),
         retrieval_k=int(env("RETRIEVAL_K", "5")),
         min_similarity=float(env("MIN_SIMILARITY", "0.34")),
         max_replies_per_conversation_per_hour=int(env("MAX_REPLIES_PER_CONVERSATION_PER_HOUR", "10")),

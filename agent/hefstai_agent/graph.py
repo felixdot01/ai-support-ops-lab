@@ -10,13 +10,18 @@ skipped. Any exception in a node is caught by SupportAgent.handle(), which hands
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from .escalation import triage_verdict
+from .escalation import refund_is_high_value, triage_verdict
 from .groundedness import GroundednessOutcome
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human
+
+
+INVOICE_ID = re.compile(r"\binv_[0-9]{1,10}\b")
+REFUND_TIMEOUT = 5.0
 
 
 class GraphState(TypedDict, total=False):
@@ -76,7 +81,35 @@ def build_graph(agent):
     async def policy(state: GraphState) -> dict:
         """Escalation rules that need only the triage result. They run before retrieval and any answer call."""
         verdict = triage_verdict(state.get("triage"))
-        return escalate(state, verdict.reason) if verdict else {}
+        if verdict is None:
+            return {}
+        if verdict.reason == "refund_request":
+            return await refund(state)
+        return escalate(state, verdict.reason)
+
+    async def refund(state: GraphState) -> dict:
+        """Open a refund request when the customer names an invoice and the contact id is known. The request
+        always waits for a person: nothing here approves or issues money. Any failure only changes the note."""
+        msg, info = state["msg"], state["info"]
+        invoice = INVOICE_ID.search(state["text"])
+        if agent.bizapi is None or not msg.customer_id:
+            return escalate(state, "refund_request", "Refund asked for; customer account not linked, no request opened.")
+        if invoice is None:
+            return escalate(state, "refund_request", "Refund asked for; ask the customer for the invoice number.")
+        try:
+            req = await asyncio.wait_for(
+                agent.bizapi.create_refund_request(msg.customer_id, invoice.group(0), state["text"][:300]), REFUND_TIMEOUT)
+        except Exception as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            info["refund_error"] = f"api_status_{code}" if code else type(e).__name__
+            return escalate(state, "refund_request", f"Refund asked for; request not opened ({info['refund_error']}).")
+        amount = float(req["amount_eur"])
+        info.update(refund_request=req["id"], refund_amount_eur=amount)
+        summary = f"Refund request {req['id']} opened for {req['invoice_id']} (EUR {amount:.2f}), pending your approval."
+        if refund_is_high_value(amount):
+            info["refund_high_value"] = True
+            return escalate(state, "refund_over_limit", summary + " Above EUR 50: review first.")
+        return escalate(state, "refund_request", summary)
 
     async def retrieve(state: GraphState) -> dict:
         hits = await asyncio.to_thread(agent.retrieve, state["text"][:2000], agent.s.retrieval_k)
