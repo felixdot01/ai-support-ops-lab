@@ -1,8 +1,8 @@
-version: '3'
-
 services:
   base: &base
-    image: chatwoot/chatwoot:latest
+    # Pinned by digest: the image that ran as Chatwoot 4.20.3 on 2026-12-07 (== :latest that day).
+    # To upgrade, back up first, choose a vX.Y.Z tag and use its digest (docker buildx imagetools inspect).
+    image: chatwoot/chatwoot:latest@sha256:b2283d30d19715a949c051e76b96c41be7c6201eaaca0622838fdf9b04653662
     env_file: .env ## Change this file for customized env variables
     volumes:
       - storage_data:/app/storage
@@ -35,7 +35,7 @@ services:
     restart: always
 
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     restart: always
     ports:
       - '127.0.0.1:5432:5432'
@@ -48,7 +48,7 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 
   redis:
-    image: redis:alpine
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     restart: always
     command: ["sh", "-c", "redis-server --requirepass \"$REDIS_PASSWORD\""]
     env_file: .env

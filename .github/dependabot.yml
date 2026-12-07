@@ -10,6 +10,14 @@ updates:
     directories: ["/agent", "/rag"]
     schedule:
       interval: weekly
+    ignore:
+      # stay on Python 3.12 until a deliberate upgrade; only patch releases
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: docker-compose
+    directories: ["/infra/chatwoot", "/infra/caddy"]
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

@@ -85,7 +85,7 @@ docker compose exec -T postgres pg_restore -U postgres --no-owner -d chatwoot_pr
 docker compose start rails sidekiq
 ```
 
-`hefstai_kb` can be rebuilt from Git instead (it only holds the indexed articles): `create-kb-database.sh` and `ingest`, as in [Knowledge base and RAG](#knowledge-base-and-rag-lab-2). To restore the dump instead, stop the agent (`cd ~/lab/ai-support-ops-lab/agent && docker compose stop`), recreate the database with `createdb -U postgres -O kb_app hefstai_kb` and `psql -U postgres -d hefstai_kb -c "CREATE EXTENSION vector"` (only a superuser can create it), then run `pg_restore -U postgres --no-owner --role=kb_app -d hefstai_kb` with the dump on stdin, so the tables belong to `kb_app` again, and start the agent. Uploaded files: `docker run --rm -v chatwoot_storage_data:/data -i --entrypoint tar pgvector/pgvector:pg16 -C /data -xzf - < ~/backups/chatwoot-storage-<timestamp>.tar.gz` with Rails and Sidekiq stopped.
+`hefstai_kb` can be rebuilt from Git instead (it only holds the indexed articles): `create-kb-database.sh` and `ingest`, as in [Knowledge base and RAG](#knowledge-base-and-rag-lab-2). To restore the dump instead, stop the agent (`cd ~/lab/ai-support-ops-lab/agent && docker compose stop`), recreate the database with `createdb -U postgres -O kb_app hefstai_kb` and `psql -U postgres -d hefstai_kb -c "CREATE EXTENSION vector"` (only a superuser can create it), then run `pg_restore -U postgres --no-owner --role=kb_app -d hefstai_kb` with the dump on stdin, so the tables belong to `kb_app` again, and start the agent. Uploaded files: `docker run --rm -v chatwoot_storage_data:/data -i --entrypoint tar pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f -C /data -xzf - < ~/backups/chatwoot-storage-<timestamp>.tar.gz` with Rails and Sidekiq stopped.
 
 ## Update
 
@@ -95,7 +95,21 @@ docker compose start rails sidekiq
 4. `docker compose run --rm rails bundle exec rails db:chatwoot_prepare`
 5. Check logs and the widget
 
-Because the image tag is `:latest`, read the Chatwoot release notes first. Pinning a version is planned.
+The images are pinned by digest (see [Pinned versions](#pinned-versions)), so `docker compose pull` changes nothing until you change a digest in the compose file. To upgrade Chatwoot: read the release notes, take a backup, pick a `vX.Y.Z` tag, get its digest (`docker buildx imagetools inspect chatwoot/chatwoot:vX.Y.Z`), put it in the compose file, `docker compose up -d`, then `db:chatwoot_prepare`. Check the result with `ssh hefstai-ops versions`.
+
+## Pinned versions
+
+Every image is pinned by digest, so a rebuild or `docker compose pull` cannot change what runs without a change in Git. Versions running on 2026-12-07 (read with `ssh hefstai-ops versions`):
+
+| Component | Version | Where it is pinned |
+|---|---|---|
+| Chatwoot (Rails, Sidekiq) | 4.20.3 | `infra/chatwoot/docker-compose.yaml`, by digest of the image that was running (the `:latest` of that day) |
+| Postgres + pgvector | 16.16 + 0.8.7 | `infra/chatwoot/docker-compose.yaml`, tag `0.8.7-pg16` + digest |
+| Redis | 8.12.0 | `infra/chatwoot/docker-compose.yaml`, tag `8.12.0-alpine` + digest |
+| Caddy | 2.11.9 | `infra/caddy/docker-compose.yaml`, tag + digest |
+| Python (agent, indexer) | 3.12.16 | `agent/Dockerfile`, `rag/Dockerfile`, tag + digest |
+
+The digests are the ones the VPS was already running, so applying this changes nothing at runtime. Dependabot proposes updates in pull requests (patch updates for Python, new tags for the others); each one needs a backup and a look at the release notes before merging.
 
 ## System updates
 
