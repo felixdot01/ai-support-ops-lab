@@ -176,6 +176,13 @@ class LangfuseTracer:
             self.client.flush()
 
 
+def export_only_our_spans(span) -> bool:
+    """Export only the spans this app creates. The Anthropic SDK also emits its own `anthropic.messages` span for
+    every call, and Langfuse exports it by default: the same call and cost would count twice in the dashboards."""
+    scope = getattr(span, "instrumentation_scope", None)
+    return scope is not None and scope.name == "langfuse-sdk"
+
+
 def build_tracer(settings, environ) -> NullTracer | LangfuseTracer:
     """Production wiring: a Langfuse tracer when LANGFUSE_ENABLED is true and both keys are set, else no tracing.
     Refuses to start with the flag on and a key missing, so a typo cannot silently turn tracing off."""
@@ -186,5 +193,6 @@ def build_tracer(settings, environ) -> NullTracer | LangfuseTracer:
             raise SystemExit(f"LANGFUSE_ENABLED is true but {key} is not set. See agent/.env.example.")
     from langfuse import Langfuse
 
-    client = Langfuse(mask=mask_long_strings, environment=settings.langfuse_environment)
+    client = Langfuse(mask=mask_long_strings, environment=settings.langfuse_environment,
+                      should_export_span=export_only_our_spans)
     return LangfuseTracer(client, settings.langfuse_environment)
