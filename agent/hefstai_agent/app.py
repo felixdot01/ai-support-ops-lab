@@ -76,6 +76,18 @@ def create_app(agent: SupportAgent) -> FastAPI:
     return app
 
 
+def warm_up(search, graph_enabled: bool) -> None:
+    """Load the embedding model and prove the search works before the first customer message. With the graph
+    flow on, a database that has not been indexed since Lab 4 has no `tsv` column: say what to do, loudly."""
+    try:
+        search("warm-up", 1)
+    except Exception as e:
+        if graph_enabled and "tsv" in str(e):
+            raise SystemExit("GRAPH_ENABLED needs the keyword index (column kb_chunks.tsv). Run the indexer once: "
+                             "docker compose run --rm rag hefstai_rag.ingest (from the rag directory).") from e
+        raise
+
+
 def build_app() -> FastAPI:
     """Production wiring, used by uvicorn: `uvicorn hefstai_agent.app:build_app --factory`."""
     from hefstai_rag.search import retrieve, retrieve_hybrid
@@ -99,7 +111,7 @@ def build_app() -> FastAPI:
     s = load_settings()
     tracer = build_tracer(s, os.environ)
     search = retrieve_hybrid if s.graph_enabled else retrieve  # the graph flow uses vector + keyword search
-    search("warm-up", 1)  # load the embedding model before the first customer message
+    warm_up(search, s.graph_enabled)
     agent = SupportAgent(
         s,
         search,

@@ -70,3 +70,18 @@ def test_no_docs_endpoints(settings):
     with tc:
         assert tc.get("/docs").status_code == 404
         assert tc.get("/openapi.json").status_code == 404
+
+
+def test_warm_up_explains_a_missing_keyword_index():
+    import pytest
+
+    from hefstai_agent.app import warm_up
+
+    def no_tsv(q, k):
+        raise RuntimeError('column "tsv" does not exist')
+
+    with pytest.raises(SystemExit, match="hefstai_rag.ingest"):
+        warm_up(no_tsv, graph_enabled=True)
+    with pytest.raises(RuntimeError):  # the linear flow never uses the column: the error is not rewritten
+        warm_up(no_tsv, graph_enabled=False)
+    warm_up(lambda q, k: [], graph_enabled=True)

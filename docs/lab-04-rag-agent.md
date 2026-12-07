@@ -134,7 +134,7 @@ Because the models are scripted, these tests prove the flow, the rules, the copy
 
 ## Cost
 
-Estimated, not measured: about USD 0.003 per answered message (triage and answer on Haiku 5.5 at USD 0.10 / 0.50 per million tokens, verification on Sonnet 5.5 at USD 2 / 10, prices from a third-party page that still need checking against the official list). Hand-offs decided before retrieval cost one triage call. Measure the real figures in Langfuse after a deployment.
+Estimated, not measured: about USD 0.003 per answered message (triage and answer on Haiku 5.5 at USD 0.10 / 0.50 per million tokens, verification on Sonnet 5.5 at USD 2 / 10, prices checked against the [official price list](https://platform.claude.com/docs/en/about-claude/pricing) on 7 December 2026). Hand-offs decided before retrieval cost one triage call. Measure the real figures in Langfuse after a deployment.
 
 ## Turning it on
 
@@ -155,7 +155,7 @@ To turn everything off, set the flags to `false` and recreate the container. The
 - **The business API keeps its data in memory.** If the service restarts, the refund requests created so far are lost and the synthetic customers are reloaded. A real system needs a database.
 - **Nothing here has run against the real services.** The 20 conversations use scripted models: they prove the flow, the rules and the copy, not the quality of Haiku or Sonnet. No paid evaluation was run, the graph has not been deployed, and Langfuse Cloud has not received a trace. The integration was tested with the real SDK and an in-memory exporter.
 - **The groundedness check is a model.** It uses the same family as the answer and can be wrong both ways: letting an unsupported claim through, or blocking a correct answer (which only costs a hand-off). Measure its false positives and negatives on a labelled set before relying on it.
-- **Cost figures are estimates.** The Sonnet 5.5 prices (USD 2 / 10 per million tokens) came from a third-party page. Check them against the official price list; they are configuration (`VERIFIER_PRICE_*`).
+- **Cost figures are estimates.** The prices (Sonnet 5.5 USD 2 / 10 and Haiku 5.5 USD 0.10 / 0.50 per million tokens) match the official price list of 7 December 2026, but they are configuration (`VERIFIER_PRICE_*`, `*_PRICE_*`) and change over time. Haiku 5.5 costs five times more for prompts over 100,000 tokens, which this agent never sends.
 - **Keyword search is English only.** The articles are English and the full-text configuration is `english`, so Portuguese questions rely on the vector leg. The RAG database tests and the retrieval comparison (`python -m hefstai_rag.eval_hybrid`) still need a run on the real index.
 - **Triage rules are only as good as the classifier.** If triage is off, fails or times out, the four triage rules do not fire; the knowledge-base sensitivity flag, the model's own signals and the groundedness check still apply.
 - **A refund request needs the invoice number.** The bot does not guess which invoice, so a refund asked without one is handed off with a note to ask for it.
