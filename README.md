@@ -112,6 +112,7 @@ Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main 
 
 ## Documentation
 
+- [Architecture overview](docs/architecture.md)
 - [Lab 1: Infrastructure](docs/lab-01-infrastructure.md)
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
@@ -123,6 +124,7 @@ Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main 
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
 - [Decision 004: Model for triage](docs/decisions/004-triage-model.md)
+- [Decision 005: AI-assisted development workflow](docs/decisions/005-ai-assisted-workflow.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security
@@ -134,3 +136,5 @@ No secrets, IP addresses or personal data are published here. The server IP appe
 This project follows an AI-assisted development workflow, using AI coding agents to support implementation, documentation, testing, and troubleshooting.
 
 Architectural decisions, code review, validation, and final integration remain under human oversight.
+
+Agents follow [AGENTS.md](AGENTS.md); every pull request runs [CI](.github/workflows/ci.yml) (tests, lint, security scans, Docker builds). What an agent may and may not do, and why, is in [Decision 005](docs/decisions/005-ai-assisted-workflow.md).
