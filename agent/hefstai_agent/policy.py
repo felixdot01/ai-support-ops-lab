@@ -10,7 +10,10 @@ HUMAN_REQUEST_PATTERNS = [
     r"\bhuman\b", r"\breal person\b", r"\b(talk|speak|chat) (to|with) (a |an |someone|somebody|a person|an agent|support|staff)",
     r"\b(live|human) (agent|support)\b", r"\brepresentative\b",
     r"\bhumano\b", r"\batendente\b", r"\bpessoa (real|de verdade)\b",
-    r"\bfalar com (alguem|uma pessoa|um atendente|o suporte|um humano)\b",
+    r"\bfalar com (alguem|uma pessoa|um atendente|o suporte|um humano|a equipe|o time|um gerente)\b",
+    r"\b(quero|preciso de|prefiro) (um|uma) (atendente|pessoa|humano|gerente)\b", r"\batendimento humano\b",
+    r"\bme (passa|passe|transfere|transfira|encaminha|encaminhe) (para|pra) (um|uma|o|a) (atendente|pessoa|humano|suporte|gerente|equipe)\b",
+    r"\b(speak|talk) (to|with) (a |the |your )?(manager|supervisor)\b", r"\bhuman (being|agent)\b",
 ]
 _HUMAN_RE = re.compile("|".join(HUMAN_REQUEST_PATTERNS))
 
@@ -58,6 +61,35 @@ HANDOFF_MESSAGE = {
     ),
 }
 SOURCE_LABEL = {"en": "Source", "pt": "Fonte"}
+
+# Refund requests: the bot says plainly that it cannot approve them and that a person decides.
+REFUND_MESSAGE = {
+    "en": (
+        "Thanks for your message. I can't approve or issue refunds myself: a person from our billing team reviews "
+        "every refund request. I've passed this conversation to them, and they will reply here as soon as possible "
+        "(Monday to Friday, 08:00 to 18:00 CET)."
+    ),
+    "pt": (
+        "Obrigado pela mensagem. Eu não consigo aprovar nem emitir reembolsos: uma pessoa da nossa equipe de cobrança "
+        "analisa todos os pedidos. Passei esta conversa para ela, que vai responder aqui assim que possível "
+        "(segunda a sexta, das 08:00 às 18:00 CET)."
+    ),
+}
+REFUND_REQUEST_MESSAGE = {
+    "en": REFUND_MESSAGE["en"].replace("I've passed this conversation to them", "I've registered your request ({ref}) and passed this conversation to them"),
+    "pt": REFUND_MESSAGE["pt"].replace("Passei esta conversa para ela", "Registrei o seu pedido ({ref}) e passei esta conversa para ela"),
+}
+REFUND_REASONS = frozenset({"refund_request", "refund_over_limit"})
+
+
+def handoff_reply(lang: str, reason: str, refund_ref: str | None = None) -> str:
+    """Message to the customer for a hand-off. Any language other than Portuguese gets English."""
+    lang = "pt" if lang == "pt" else "en"
+    if reason in REFUND_REASONS:
+        if refund_ref:
+            return REFUND_REQUEST_MESSAGE[lang].format(ref=refund_ref)
+        return REFUND_MESSAGE[lang]
+    return HANDOFF_MESSAGE[lang]
 
 
 @dataclass

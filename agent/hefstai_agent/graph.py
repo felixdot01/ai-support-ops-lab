@@ -19,7 +19,7 @@ from .assist import build_note, fetch_customer
 from .escalation import refund_is_high_value, triage_verdict
 from .groundedness import GroundednessOutcome
 from .tracing import MODEL_NODES
-from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human
+from .policy import SOURCE_LABEL, Decision, asks_for_human, handoff_reply
 
 
 INVOICE_ID = re.compile(r"\binv_[0-9]{1,10}\b")
@@ -60,7 +60,7 @@ def build_graph(agent):
         state["info"]["reason"] = reason
         state["info"]["assist"] = {"customer": customer is not None, "draft": bool(draft.strip())}
         return {
-            "decision": Decision("escalate", reason, HANDOFF_MESSAGE.get(lang, HANDOFF_MESSAGE["en"])),
+            "decision": Decision("escalate", reason, handoff_reply(lang, reason, state["info"].get("refund_request"))),
             "note": build_note(reason, summary, state["text"], titles, customer, draft,
                                "draft, not sent; not checked, verify before using" if reason != "not_verified"
                                else "draft, not sent; it FAILED the fact check, do not reuse as is"),
@@ -86,7 +86,9 @@ def build_graph(agent):
             return {}
         outcome = await agent.classify(state["text"], state["info"])
         agent.triaged[state["msg"].message_id] = outcome  # SupportAgent.triage_and_route applies the routing
-        return {"triage": outcome.result if outcome else None}
+        result = outcome.result if outcome else None
+        # the triage model reads the language better than the word-list guess; "other" keeps the guess
+        return {"triage": result, **({"lang": result.language} if result and result.language in ("en", "pt") else {})}
 
     async def gate(state: GraphState) -> dict:
         return await escalate(state, "human_requested") if state.get("human") else {}
