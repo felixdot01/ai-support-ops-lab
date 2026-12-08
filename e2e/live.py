@@ -29,6 +29,7 @@ from hefstai_agent.triage import Triager  # noqa: E402
 NOTE_KEPT = "FAILED the fact check"  # model-written note text is not compared, except this fixed marker
 
 
+
 class Counting:
     """Wraps a real model client and counts calls, like the scripted stand-ins do."""
 
@@ -92,7 +93,7 @@ async def main_async(cap: float) -> int:
         models = {"triager": Counting(Triager(s.triage_model, s.triage_max_tokens), "classify"),
                   "answerer": answerer,
                   "verifier": Counting(Verifier(s.verifier_model, s.verifier_max_tokens), "verify")}
-        result = await run_scenario(sc, models=models, budget=budget)
+        result = await run_scenario(sc, models=models, budget=budget, full_articles=True)
         found = []
         for n, (turn, tr) in enumerate(zip(sc.turns, result.turns), start=1):
             found += [f"turn {n}: {p}" for p in problems(live_expect(turn.expect), tr, result)]
