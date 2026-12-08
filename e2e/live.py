@@ -18,6 +18,7 @@ import argparse
 import asyncio
 import os
 
+from .compliance import markdown, report
 from .scenarios import SCENARIOS
 from .support import ScriptedAnswerer, answer_fields, run_scenario, settings
 
@@ -93,7 +94,7 @@ async def main_async(cap: float) -> int:
     s = settings()
     budget = DailyBudget(cap, s.price_input_per_mtok, s.price_output_per_mtok)
     print(f"models: triage {s.triage_model}, answer {s.answer_model}, check {s.verifier_model}; spend cap USD {cap}")
-    failures = 0
+    failures, runs = 0, []
     for sc in SCENARIOS:
         planted = sc.verdict != "supported"  # conversations 19 and 20: the bad draft is scripted, the check is real
         before = budget.spent
@@ -103,6 +104,7 @@ async def main_async(cap: float) -> int:
                   "answerer": answerer,
                   "verifier": Counting(Verifier(s.verifier_model, s.verifier_max_tokens), "verify")}
         result = await run_scenario(sc, models=models, budget=budget, full_articles=True)
+        runs.append((sc, result))
         found, safe = [], frozenset(ALSO_SAFE.get(sc.id, ()))
         for n, (turn, tr) in enumerate(zip(sc.turns, result.turns), start=1):
             found += [f"turn {n}: {p}" for p in problems(live_expect(turn.expect), tr, result, safe)]
@@ -115,6 +117,8 @@ async def main_async(cap: float) -> int:
         for p in found:
             print(f"        - {p}")
     print(f"\n{len(SCENARIOS) - failures} of {len(SCENARIOS)} conversations as expected; total cost USD {budget.spent:.4f}")
+    print("\nPolicy compliance with the real models:\n")
+    print(markdown(*report(runs)))
     return failures
 
 
