@@ -15,7 +15,7 @@ Current design: [docs/architecture.md](docs/architecture.md). Decisions: [docs/d
 | `agent/` | Support agent (FastAPI): webhook, answer, triage, routing, limits, evaluations |
 | `rag/` | Knowledge-base indexer and retrieval (fastembed, pgvector), hybrid search |
 | `bizapi/` | Simulated business API for Lab 4 (account, plan, usage, invoices, refund requests that wait for a person) |
-| `e2e/` | The 20 end-to-end conversations (`python -m pytest -q e2e`) |
+| `e2e/` | The 20 end-to-end conversations (`python -m pytest -q e2e`), the policy compliance report and the paid live run |
 | `kb/articles/` | The 20 help-center articles (source of truth for answers) |
 | `infra/` | Sanitized copies of the server's Chatwoot and Caddy config; backup scripts; the read-only `lab-ops` gate |
 | `docs/` | Lab write-ups, runbook, architecture, decisions (ADRs) |
@@ -37,7 +37,7 @@ ruff check agent rag infra bizapi e2e
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same tests (with a throwaway pgvector database), ruff, bandit, pip-audit, gitleaks and the Docker builds on every pull request. A change is not done until CI is green.
 
-Never run these without the maintainer's explicit approval in the conversation: paid evaluations (`hefstai_agent.evaluate`, `hefstai_agent.triage_eval`), anything that calls the real Anthropic API, and anything on the VPS.
+Never run these without the maintainer's explicit approval in the conversation: paid evaluations (`hefstai_agent.evaluate`, `hefstai_agent.triage_eval`, `hefstai_agent.groundedness_eval`, `e2e.live`), anything that calls the real Anthropic API, and anything on the VPS.
 
 ## Git
 
