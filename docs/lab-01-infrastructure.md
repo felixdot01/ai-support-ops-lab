@@ -96,7 +96,7 @@ A working, hardened, HTTPS helpdesk on my own domain for about EUR 11 to 12 per 
 
 - Cloudflare SSL mode is Full, not Full (Strict), because Caddy uses internal certificates
 - Backups were local and manual in this lab; a script, a restore check and an offsite copy came later ([runbook](runbook.md#backup))
-- The Chatwoot image uses the unpinned `:latest` tag, so updates can change behavior
+- The Chatwoot image uses the unpinned `:latest` tag, so updates can change behavior. Images were pinned by digest later ([runbook](runbook.md#pinned-versions))
 - No monitoring or alerting yet
 - UK datacenter
 - Postgres is a single instance with no replication

@@ -35,7 +35,7 @@ flowchart LR
 
 ## Step 1: Knowledge base
 
-20 articles for Hefstai, a fictional AI writing and document assistant for small teams: 7 FAQ, 6 policy, 2 plans and 5 troubleshooting articles (full list in [kb/README.md](../kb/README.md)).
+20 articles for Hefstai, a fictional AI writing and document assistant for small teams: 8 FAQ, 6 policy, 2 plans and 4 troubleshooting articles (full list in [kb/README.md](../kb/README.md)).
 
 Design choices:
 
@@ -142,10 +142,10 @@ docker compose run --rm rag hefstai_rag.search "quanto custa o plano pro?"
 
 ## Limitations
 
-- Pure vector search. In the evaluation, error-code questions (`E103`, `429`) still found the right article, but keyword or hybrid search would make exact terms safer.
+- Pure vector search. In the evaluation, error-code questions (`E103`, `429`) still found the right article, but keyword or hybrid search would make exact terms safer. [Lab 4](lab-04-rag-agent.md#hybrid-retrieval) added hybrid search.
 - The knowledge base is small (20 articles), so retrieval is easier than in a real help center.
 - English-only articles; Portuguese questions rely on the multilingual model and score lower (one Portuguese question in the evaluation was handed off for low confidence although the right article was found).
 - The embedding model adds about 1.5 GB of RAM while loaded.
-- `hefstai_kb` is not in the existing Chatwoot backup command (it can be rebuilt from the Markdown files).
+- `hefstai_kb` is not in the existing Chatwoot backup command (it can be rebuilt from the Markdown files). The backup script added later includes it ([runbook](runbook.md#backup)).
 - Section-level ranking is weaker than article-level ranking (see the refund example above).
 - The retrieval question set was written by the same author as the articles, so it is easier than real customer questions.
