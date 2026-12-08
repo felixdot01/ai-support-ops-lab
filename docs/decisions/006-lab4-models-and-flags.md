@@ -1,6 +1,6 @@
 # Decision 006: Models and flags for the Lab 4 agent
 
-Date: December 2026. Status: accepted for the build; to be confirmed with Langfuse data after a deployment.
+Date: December 2026. Status: accepted. Deployed on 7 December 2026; Sonnet for the check was kept after the Lab 5 measurement ([Decision 007](007-lab5-security-rule-and-check.md)).
 
 ## Context
 

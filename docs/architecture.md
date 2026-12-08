@@ -1,6 +1,6 @@
 # Architecture
 
-Current design of the lab, Labs 1 to 3, plus the opt-in Lab 4 flow described at the end. Each lab doc has the detail; this page is the one place that shows how the parts fit.
+Current design of the lab after Lab 5. The agent runs the Lab 4 flow described at the end. Each lab doc has the detail; this page is the one place that shows how the parts fit.
 
 ## Runtime
 
@@ -24,7 +24,8 @@ flowchart LR
         end
     end
     CW -->|bot webhook, HMAC-signed| CF
-    AG -->|answer and triage| LLM[Anthropic API<br/>Claude Haiku 5.5]
+    AG -->|triage, answer, check| LLM[Anthropic API<br/>Haiku 5.5, Sonnet 5.5 check]
+    AG -->|traces: ids, tokens, cost,<br/>no message text| LF[Langfuse Cloud]
 ```
 
 ## Components
@@ -37,7 +38,7 @@ flowchart LR
 | Postgres 16 + pgvector | Chatwoot compose project | 127.0.0.1:5432 | | [Decision 002](decisions/002-local-embeddings.md) |
 | Redis | Chatwoot compose project | 127.0.0.1:6379 | | [Lab 1](lab-01-infrastructure.md) |
 | RAG indexer | `rag/`, run with `docker compose run` | | `hefstai_kb` | [Lab 2 RAG](lab-02-knowledge-base-rag.md) |
-| Support agent | `agent/`, hardened container, host network | 127.0.0.1:8100 | `hefstai_kb`, Chatwoot API, Anthropic API | [Lab 2 agent](lab-02-agent.md), [Lab 3](lab-03-triage.md) |
+| Support agent | `agent/`, hardened container, host network | 127.0.0.1:8100 | `hefstai_kb`, Chatwoot API, Anthropic API, Langfuse Cloud | [Lab 2 agent](lab-02-agent.md), [Lab 3](lab-03-triage.md), [Lab 4](lab-04-rag-agent.md) |
 
 ## Trust boundaries
 
@@ -55,6 +56,6 @@ How code gets from a change to the server, and what an AI agent may do at each s
 3. The maintainer reviews and merges.
 4. Deployment is manual on the VPS, following the [runbook](runbook.md).
 
-## Lab 4 flow (opt-in, off by default)
+## Lab 4 flow
 
-With `GRAPH_ENABLED=true` the agent replaces its linear decision with a LangGraph flow: guard, triage, gate, policy, hybrid retrieval, answer, a groundedness check by a second model, and a hand-off with a richer private note. A simulated business API (`bizapi/`, not deployed) supplies account facts and opens refund requests that always wait for a person. Traces go to Langfuse Cloud with ids, enums, tokens, cost and timings only. Details, the graph diagram and the escalation matrix: [Lab 4](lab-04-rag-agent.md); models and flags: [Decision 006](decisions/006-lab4-models-and-flags.md). Nothing in this section runs on the server until the flags are turned on.
+Off by default in the code and switched on in the server's `agent/.env` since 7 December 2026. With `GRAPH_ENABLED=true` the agent replaces its linear decision with a LangGraph flow: guard, triage, gate, policy, hybrid retrieval, answer, a groundedness check by a second model, and a hand-off with a richer private note. A simulated business API (`bizapi/`, not deployed) supplies account facts and opens refund requests that always wait for a person. Traces go to Langfuse Cloud with ids, enums, tokens, cost and timings only. Since Lab 5, a reported account compromise is handed off on its text alone ([Decision 007](decisions/007-lab5-security-rule-and-check.md)), and the widget requires a signed identity before a contact gets an identifier. Details, the graph diagram and the escalation matrix: [Lab 4](lab-04-rag-agent.md); models and flags: [Decision 006](decisions/006-lab4-models-and-flags.md).
