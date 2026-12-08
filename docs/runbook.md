@@ -219,6 +219,28 @@ Off by default. Order for a first deployment, each step approved by the maintain
 
 Turn off: set both flags to `false` in `agent/.env` and run `docker compose up -d` (the container is recreated; the Lab 3 flow runs again). If the image itself is the problem, retag the rollback image as `hefstai-agent:local` and recreate. The `tsv` column does not affect the old flow. See [Lab 4](lab-04-rag-agent.md#turning-it-on).
 
+## Widget identity validation (before the business API touches real data)
+
+The agent reads a customer's account with the Chatwoot contact `identifier`. Until the widget signs it, anyone can
+claim any identifier, so do these steps, in this order, before `BIZAPI_BASE_URL` points to real customer data.
+Each step is manual and needs the maintainer.
+
+1. In Chatwoot: **Settings > Inboxes > (website inbox) > Configuration > Identity Validation**. Copy the HMAC token
+   into the password manager. It is a secret: never in Git, chat, logs or the page's JavaScript.
+2. On the server that renders the logged-in page, compute
+   `identifier_hash = hex(HMAC-SHA256(HMAC token, identifier))` and pass it to the widget:
+   `window.$chatwoot.setUser(identifier, { identifier_hash, name, email })`.
+   [`hefstai_agent/identity.py`](../agent/hefstai_agent/identity.py) has the same function, tested.
+3. Check one hash by hand (token typed at a hidden prompt, never on the command line):
+   `PYTHONPATH=agent python -m hefstai_agent.identity cus_001`. It must match what the page sends.
+4. Open the widget as that user and check that the contact has no "unverified" warning in Chatwoot.
+5. Turn on **Require identity validation for all conversations** in the same screen. Chatwoot then rejects a
+   missing or wrong hash. Check that a page without a hash can no longer start a conversation as a known user.
+6. Only then set `BIZAPI_BASE_URL` and `BIZAPI_API_KEY` for the agent and recreate the container.
+
+To roll back, turn the requirement off (step 5) and empty `BIZAPI_BASE_URL` first, so the agent stops reading
+accounts. If the HMAC token leaks, reset it in the same screen and redeploy the page with the new one.
+
 ## Read-only access for AI agents (lab-ops)
 
 An AI agent can diagnose the server without a shell: the `claude-ops` user's SSH key can only run [`lab-ops-gate`](../infra/ops/lab-ops-gate), which accepts a fixed list of read-only commands, writes an audit line to syslog and runs [`lab-ops`](../infra/ops/lab-ops) through `sudo`. `claude-ops` has no password, no shell access, no other `sudo` rule and is not in the `docker` group. Log output is filtered for tokens, keys, emails and IP addresses (best effort); Chatwoot's `rails` and `sidekiq` logs can still contain customer text, which is acceptable here because the lab only has test conversations. Why this design: [Decision 005](decisions/005-ai-assisted-workflow.md).

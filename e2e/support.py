@@ -31,12 +31,22 @@ TEAMS = {"billing": 11, "technical": 12, "account": 13}
 ARTICLES = {a.id: a for a in load_articles(ROOT / "kb" / "articles")}
 
 
+def _as_hit(a, c, similarity: float):
+    return SimpleNamespace(article_id=a.id, title=a.title, heading=c.heading, content=c.content,
+                           sensitive=a.sensitive, source_path=a.source_path, similarity=similarity)
+
+
 def hit(article_id: str, similarity: float):
     """The first section of a real help-center article, shaped like a retrieval hit."""
     a = ARTICLES[article_id]
-    c = chunk_article(a)[0]
-    return SimpleNamespace(article_id=a.id, title=a.title, heading=c.heading, content=c.content,
-                           sensitive=a.sensitive, source_path=a.source_path, similarity=similarity)
+    return _as_hit(a, chunk_article(a)[0], similarity)
+
+
+def article_hits(pairs: list, k: int) -> list:
+    """Every section of the listed articles, in order, at most k: what a real model needs to find the answer.
+    The scripted run needs only the first section, because the scripted answer does not read it."""
+    out = [_as_hit(ARTICLES[a], c, sim) for a, sim in pairs for c in chunk_article(ARTICLES[a])]
+    return out[:k]
 
 
 class ScriptedTriager:
@@ -154,7 +164,10 @@ def webhook_event(text: str, message_id: int, customer_id: str | None) -> dict:
             "sender": {"identifier": customer_id} if customer_id else {}}
 
 
-async def run_scenario(s: Scenario) -> RunResult:
+async def run_scenario(s: Scenario, models: dict | None = None, budget=None, full_articles: bool = False) -> RunResult:
+    """Scripted models by default. `models` (triager, answerer, verifier) swaps in real ones (see e2e/live.py),
+    `budget` replaces the agent's spend counter so one cap can cover many conversations, and `full_articles`
+    retrieves every section of the hit articles (up to RETRIEVAL_K) instead of only the first one."""
     import asyncio
 
     bizapp = create_bizapi(BIZ_KEY)
@@ -162,10 +175,14 @@ async def run_scenario(s: Scenario) -> RunResult:
                               follow_redirects=False)
     biz = BizApiClient("http://bizapi.test", BIZ_KEY, http=http)
     chat = RecordingChatwoot()
-    hits = [hit(a, sim) for a, sim in s.hits]
+    hits = article_hits(s.hits, settings().retrieval_k) if full_articles else [hit(a, sim) for a, sim in s.hits]
     triager, verifier = ScriptedTriager(s.triage), ScriptedVerifier(s.verdict, s.claims)
     answerer = ScriptedAnswerer(s.answer or answer_fields(language=s.lang))
+    if models:
+        triager, answerer, verifier = models["triager"], models["answerer"], models["verifier"]
     agent = SupportAgent(settings(), lambda q, k: hits, answerer, chat, triager, verifier=verifier, bizapi=biz)
+    if budget is not None:
+        agent.budget = budget
     results = []
     for n, turn in enumerate(s.turns, start=1):
         before = len(chat.sent)

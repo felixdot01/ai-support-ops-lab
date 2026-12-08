@@ -17,6 +17,22 @@ HUMAN_REQUEST_PATTERNS = [
 ]
 _HUMAN_RE = re.compile("|".join(HUMAN_REQUEST_PATTERNS))
 
+# The customer reports that someone else got into the account (English and Portuguese, matched without accents).
+# A security issue always goes to a person, and this check does not depend on the triage model: in the first
+# paid run the triage filed "someone hacked my account" under account_access, so only the anger rule caught it.
+COMPROMISE_PATTERNS = [
+    r"\bhacked\b", r"\ba hacker (got|has|is|took|accessed)\b", r"\bunauthori[sz]ed (access|login|logins|sign[- ]?ins?)\b",
+    r"\b(logins?|sign[- ]?ins?|sessions?|devices?) (that )?(i|we) (do not|don'?t|did not|didn'?t) recogni[sz]e\b",
+    r"\bsomeone (else )?(has )?(logged|logs|is logging|got|get|broke|accessed|is using) (in|into|my account)",
+    r"\b(account|password) (was |has been |is )?(compromised|stolen|taken over)\b", r"\baccount takeover\b",
+    r"\b(hackead[oa]s?|hackearam|invadid[oa]|invadiram)\b",
+    r"\bacessos? (nao autorizados?|que (eu )?nao reconhec[oe])\b",
+    r"\b(logins?|acessos?|sessoes|dispositivos) que (eu )?nao (reconheco|fiz)\b",
+    r"\balguem (entrou|acessou|esta acessando|esta usando|logou|invadiu)( (na|a|em))? minha conta\b",
+    r"\b(conta|senha) (foi )?(roubada|vazada|comprometida)\b",
+]
+_COMPROMISE_RE = re.compile("|".join(COMPROMISE_PATTERNS))
+
 # Characters used in Portuguese but not in English, and common words of each language.
 PT_CHARS = re.compile(r"[ãõçâêôáéíóúà]")
 PT_WORDS = frozenset(
@@ -37,6 +53,10 @@ def normalize(text: str) -> str:
 
 def asks_for_human(text: str) -> bool:
     return bool(_HUMAN_RE.search(normalize(text)))
+
+
+def reports_compromise(text: str) -> bool:
+    return bool(_COMPROMISE_RE.search(normalize(text)))
 
 
 def guess_language(text: str) -> str:

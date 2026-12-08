@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from .config import Settings
 from .limits import DailyBudget, SlidingWindowLimiter
 from .llm import Answerer
-from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language
+from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language, reports_compromise
 from .routing import plan_routing
 from .tracing import NullTracer
 from .triage import TRIAGE_FIELDS
@@ -84,6 +84,8 @@ class SupportAgent:
             return escalate("no_text")
         if asks_for_human(text):
             return escalate("human_requested")
+        if reports_compromise(text):
+            return escalate("security_or_legal")
         if not self.per_conversation.allow(str(msg.conversation_id)) or not self.global_limit.allow("all"):
             return escalate("rate_limited")
         if self.budget.exhausted():

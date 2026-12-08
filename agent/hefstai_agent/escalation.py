@@ -21,7 +21,9 @@ MATRIX: tuple[dict, ...] = (
      "then": "Hand-off, no model call"},
     {"reason": "daily_budget_reached", "step": "guard", "trigger": "Estimated spend of the day reached the cap",
      "then": "Hand-off, no model call"},
-    {"reason": "security_or_legal", "step": "policy", "trigger": "Triage category privacy_data: security, data, legal or privacy request",
+    {"reason": "security_or_legal", "step": "policy",
+     "trigger": "Customer reports a hacked account or logins they do not recognize (EN/PT phrases, no triage needed), "
+                "or triage category privacy_data: security, data, legal or privacy request",
      "then": "Hand-off before retrieval"},
     {"reason": "disputed_billing", "step": "policy",
      "trigger": "Triage category billing_payment with a complaint, problem or action request, or high urgency (wrong or unauthorized charge)",

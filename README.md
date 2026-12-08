@@ -78,6 +78,7 @@ flowchart LR
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
 - [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
 - [ ] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; built and tested with scripted models, **not deployed** (off by default)
+- [x] **Lab 5: Evaluation with the real models** ([docs](docs/lab-05-evaluation.md)): the 20 conversations with Haiku and Sonnet, 40 labelled drafts for the fact-checker, policy compliance per rule, one fix measured before and after; USD 0.17 in total
 - [ ] Later labs: quality assurance
 - [ ] Portfolio packaging
 
@@ -111,6 +112,19 @@ From the [evaluation](docs/lab-03-evaluation.md) (100 synthetic test tickets, on
 
 Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main limitations: synthetic tickets, labels reviewed only on a sample (40 of 250), and a live test of only three messages.
 
+## Lab 5 results
+
+From the [evaluation](docs/lab-05-evaluation.md) with the real models (one run each, 8 December 2026):
+
+| Metric | Result |
+|---|---|
+| The 20 conversations as expected | 19 / 20 before, **20 / 20** after the security rule |
+| Hard rules broken (refund approved or announced, answer without source, note leaked, escalation without hand-off) | 0 |
+| Fact-checker, test split: bad drafts let through / good drafts blocked | 0 / 9 and 0 / 7 |
+| Cost of all Lab 5 runs | USD 0.17 |
+
+Main limitations: synthetic single-author data, small samples, and widget identity validation documented but not yet turned on. See [Decision 007](docs/decisions/007-lab5-security-rule-and-check.md).
+
 ## Documentation
 
 - [Architecture overview](docs/architecture.md)
@@ -121,11 +135,13 @@ Haiku 5.5 was chosen ([Decision 004](docs/decisions/004-triage-model.md)). Main 
 - [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 3: Triage and routing](docs/lab-03-triage.md)
 - [Lab 3: Triage evaluation](docs/lab-03-evaluation.md)
+- [Lab 5: Evaluation with the real models](docs/lab-05-evaluation.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
 - [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
+- [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
 - [Decision 004: Model for triage](docs/decisions/004-triage-model.md)
 - [Decision 005: AI-assisted development workflow](docs/decisions/005-ai-assisted-workflow.md)
 - [Security and publishing hygiene](SECURITY.md)
