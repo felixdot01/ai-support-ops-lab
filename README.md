@@ -6,6 +6,8 @@ Live domain: `hefstai.com` (helpdesk at `support.hefstai.com`). Languages: Engli
 
 ## Architecture (Lab 1)
 
+The two diagrams below show how the lab started. The current design, with triage, the Lab 4 flow and traces, is in [docs/architecture.md](docs/architecture.md).
+
 ```mermaid
 flowchart LR
     C[Customer browser] -->|HTTPS| CF[Cloudflare<br/>proxy, SSL mode Full]
@@ -55,7 +57,8 @@ flowchart LR
 | Reverse proxy | Caddy 2 |
 | Knowledge base | 20 Markdown articles ([kb/](kb/README.md)) |
 | Retrieval | Local embeddings (fastembed, `embeddinggemma-300m`) and pgvector in the same Postgres |
-| Support agent | Python (FastAPI) service behind a Chatwoot Agent Bot; answers with Claude Haiku 5.5 (`claude-haiku-5-5`) |
+| Support agent | Python (FastAPI) service behind a Chatwoot Agent Bot; LangGraph flow with triage and answers on Claude Haiku 5.5 (`claude-haiku-5-5`) and a groundedness check on Claude Sonnet 5.5 (`claude-sonnet-5-5`) |
+| Traces | Langfuse Cloud: ids, tokens, cost and timings, never message text |
 | Edge protection | Cloudflare custom rule (POST only) and rate limiting rule on the webhook path |
 | DNS / CDN | Cloudflare Free (domain registered at Namecheap) |
 
@@ -68,8 +71,7 @@ flowchart LR
 | Cloudflare Free | EUR 0 |
 | Chatwoot (self-hosted community edition) | EUR 0 |
 | Embeddings (local model, Lab 2) | EUR 0 |
-| LLM API (Claude Haiku 5.5, Lab 2) | measured about USD 0.0003 per answered message; hand-offs decided before the model are free; daily cap USD 0.50 and a USD 5 monthly limit in the Anthropic Console |
-| Triage (Claude Haiku 5.5, Lab 3, if enabled) | measured about USD 0.00016 per message, added to the same daily cap |
+| LLM API (Haiku 5.5 triage and answer, Sonnet 5.5 check) | measured in Lab 5 about USD 0.0043 per answered message, most of it the check, and about USD 0.0002 per hand-off decided before retrieval; daily cap USD 0.50 and a USD 5 monthly limit in the Anthropic Console |
 | **Target total** | **EUR 10 to 15** |
 
 ## Lab status
@@ -132,18 +134,18 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Lab 2: Knowledge base, RAG and AI agent](docs/lab-02-knowledge-base-rag.md)
 - [Lab 2: Support agent and human hand-off](docs/lab-02-agent.md)
 - [Lab 2: Evaluation](docs/lab-02-evaluation.md)
-- [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 3: Triage and routing](docs/lab-03-triage.md)
 - [Lab 3: Triage evaluation](docs/lab-03-evaluation.md)
+- [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 5: Evaluation with the real models](docs/lab-05-evaluation.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
 - [Decision 003: Agent webhook route and answer model](docs/decisions/003-agent-webhook-and-model.md)
-- [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
-- [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
 - [Decision 004: Model for triage](docs/decisions/004-triage-model.md)
 - [Decision 005: AI-assisted development workflow](docs/decisions/005-ai-assisted-workflow.md)
+- [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
+- [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security
