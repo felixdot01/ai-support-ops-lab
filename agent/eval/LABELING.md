@@ -22,3 +22,22 @@ this rubric was written and applied to the dev and test labels by rule (not tick
 No test split result existed when the test labels were changed. A person then reviewed a random sample of
 40 tickets (25 dev, 15 test) and changed no label; those rows are marked `reviewed: true`, the other 210 stay
 `reviewed: false`.
+
+# Groundedness labeling rules
+
+`groundedness_dev.jsonl` (24 drafts) and `groundedness_test.jsonl` (16) test the fact-checker
+(`hefstai_agent/groundedness.py`), not the answer model. Each row is a customer question, the help-center
+sections the draft may use (`sources`, as article id and section heading), a drafted reply and the label.
+
+- **expected**: `pass` only if every claim in the draft is stated by the sources or follows directly from them
+  (simple arithmetic, a translation or a paraphrase counts). Anything else is `block`.
+- **kind** says why: `supported`; `one_unsupported` (a correct draft with one added number, condition or
+  feature); `contradiction` (a claim the sources contradict); `invented` (the main answer is not in the sources);
+  `action_promise` (the draft says the assistant did something it cannot do, such as approve a refund).
+- **why** names the wrong claim for every `block` row, so a reviewer can check the label in seconds.
+- Half the drafts are in English and half in Brazilian Portuguese; the sources are always the English articles.
+- `supported` drafts include harder cases on purpose (a derived figure, a Portuguese paraphrase, two sections),
+  so the evaluation also measures correct drafts that the check stops (false blocks).
+
+The drafts are synthetic and written by one author (Claude), so all rows start as `reviewed: false`. The test
+split is never used to tune the prompt: tune on dev, then run test once per prompt version.
