@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/tmp \
     LANGSMITH_TRACING=false \
-    MODEL_CACHE_DIR=/models
+    MODEL_CACHE_DIR=/models \
+    KB_ARTICLES_DIR=/app/kb/articles
 
 WORKDIR /app
 COPY rag/requirements.txt /tmp/rag-requirements.txt
@@ -15,6 +16,7 @@ RUN pip install --no-cache-dir -r /tmp/rag-requirements.txt -r /tmp/agent-requir
 COPY rag/hefstai_rag ./hefstai_rag
 COPY rag/eval ./eval
 COPY agent/eval/*.jsonl ./eval/
+COPY kb/articles ./kb/articles
 COPY agent/hefstai_agent ./hefstai_agent
 COPY agent/tests ./tests
 COPY agent/pytest.ini ./
