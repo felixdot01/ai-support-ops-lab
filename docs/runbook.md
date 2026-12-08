@@ -231,11 +231,19 @@ Each step is manual and needs the maintainer.
    `identifier_hash = hex(HMAC-SHA256(HMAC token, identifier))` and pass it to the widget:
    `window.$chatwoot.setUser(identifier, { identifier_hash, name, email })`.
    [`hefstai_agent/identity.py`](../agent/hefstai_agent/identity.py) has the same function, tested.
+   The lab's widget page is static (served by Caddy), so there is no such server yet. For a test, copy the page to
+   your own computer, add the `setUser` call with the hash from step 3 and serve it with
+   `python3 -m http.server 8000`. That copy holds a working hash: keep it off the server and out of Git.
 3. Check one hash by hand (token typed at a hidden prompt, never on the command line):
    `PYTHONPATH=agent python -m hefstai_agent.identity cus_001`. It must match what the page sends.
 4. Open the widget as that user and check that the contact has no "unverified" warning in Chatwoot.
 5. Turn on **Require identity validation for all conversations** in the same screen. Chatwoot then rejects a
-   missing or wrong hash. Check that a page without a hash can no longer start a conversation as a known user.
+   `setUser` call with a missing or wrong hash (`PATCH /api/v1/widget/contact/set_user` answers 401). Anonymous
+   visitors, with no `setUser`, can still chat; they have no identifier, so the agent reads no account for them.
+   Test in a fresh private window each time (private windows share the widget's cookies while any is open):
+   the public page without a hash starts an anonymous conversation; in the browser console,
+   `window.$chatwoot.setUser('cus_001', { identifier_hash: '0'.repeat(64) })` gets a 401; the signed page joins the
+   `cus_001` contact and shows its earlier conversations.
 6. Only then set `BIZAPI_BASE_URL` and `BIZAPI_API_KEY` for the agent and recreate the container.
 
 To roll back, turn the requirement off (step 5) and empty `BIZAPI_BASE_URL` first, so the agent stops reading

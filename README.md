@@ -123,7 +123,7 @@ From the [evaluation](docs/lab-05-evaluation.md) with the real models (one run e
 | Fact-checker, test split: bad drafts let through / good drafts blocked | 0 / 9 and 0 / 7 |
 | Cost of all Lab 5 runs | USD 0.17 |
 
-Main limitations: synthetic single-author data, small samples, and widget identity validation documented but not yet turned on. See [Decision 007](docs/decisions/007-lab5-security-rule-and-check.md).
+Main limitations: synthetic single-author data, small samples, and widget identity validation turned on but tested only from a local signed page (the business API is not connected yet). See [Decision 007](docs/decisions/007-lab5-security-rule-and-check.md).
 
 ## Documentation
 

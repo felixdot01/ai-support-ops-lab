@@ -17,7 +17,7 @@ Date: 8 December 2026. Status: accepted.
 ## Why
 
 1. A security issue should not depend on one classifier that can be off, fail or time out (Lab 4, limitation 9). A text rule is deterministic, free, testable with phrase lists and works without triage, like the existing rule for "talk to a person". Changing the triage prompt would also invalidate the Lab 3 evaluation of every field and need a new paid run on 250 tickets for one category.
-2. One false block in 24 drafts, on the safe side and probably a label issue, is not evidence for a change. The test split, never used for tuning, scored 16 of 16 with the same prompt.
+2. One false block in 24 drafts, on the safe side and on a borderline draft, is not evidence for a change. The test split, never used for tuning, scored 16 of 16 with the same prompt.
 
 ## Consequences
 
