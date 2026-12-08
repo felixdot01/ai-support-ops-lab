@@ -154,7 +154,9 @@ def webhook_event(text: str, message_id: int, customer_id: str | None) -> dict:
             "sender": {"identifier": customer_id} if customer_id else {}}
 
 
-async def run_scenario(s: Scenario) -> RunResult:
+async def run_scenario(s: Scenario, models: dict | None = None, budget=None) -> RunResult:
+    """Scripted models by default. `models` (triager, answerer, verifier) swaps in real ones (see e2e/live.py),
+    and `budget` replaces the agent's spend counter so one cap can cover many conversations."""
     import asyncio
 
     bizapp = create_bizapi(BIZ_KEY)
@@ -165,7 +167,11 @@ async def run_scenario(s: Scenario) -> RunResult:
     hits = [hit(a, sim) for a, sim in s.hits]
     triager, verifier = ScriptedTriager(s.triage), ScriptedVerifier(s.verdict, s.claims)
     answerer = ScriptedAnswerer(s.answer or answer_fields(language=s.lang))
+    if models:
+        triager, answerer, verifier = models["triager"], models["answerer"], models["verifier"]
     agent = SupportAgent(settings(), lambda q, k: hits, answerer, chat, triager, verifier=verifier, bizapi=biz)
+    if budget is not None:
+        agent.budget = budget
     results = []
     for n, turn in enumerate(s.turns, start=1):
         before = len(chat.sent)
