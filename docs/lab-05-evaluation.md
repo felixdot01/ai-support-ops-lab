@@ -56,12 +56,12 @@ Measured cost per message type (run 3): an answered question about USD 0.0043 (m
 | dev (24) | `5cc742a11417` | 23 / 24 | **0 / 12** | 1 / 12 | 0 | USD 0.072 | 1.5 s / 4.6 s |
 | test (16) | `5cc742a11417`, unchanged | 16 / 16 | **0 / 9** | 0 / 7 | 0 | USD 0.045 | 1.6 s / 4.7 s |
 
-The one false block on dev (`ground-dev-020`) looks like an ambiguous label, not a checker error: the draft says there is no refund of the current month "after 14 days", which suggests a refund within 14 days, while the policy gives the 14-day refund only on the first payment. The label is left as written until a person reviews it.
+The one false block on dev (`ground-dev-020`) is a borderline case: the draft says there is no refund of the current month "after 14 days", which could suggest a refund within 14 days, while the policy gives the 14-day refund only on the first payment. The maintainer reviewed it and kept the label (`pass`), so it counts as a false block: the safe side, a person answers instead.
 
 ### What the review changed, and what it did not
 
 - **Changed: reported account compromise is a security issue without triage.** `reports_compromise()` matches EN/PT phrases (hacked or invaded account, logins or devices the customer does not recognize, stolen or leaked password). The graph's policy step and the linear flow hand such a message off as `security_or_legal` before retrieval, with or without triage. Ordinary security questions ("is my data safe from hackers?", "how do I turn on 2FA?") do not match; both lists are tests. Conversation 14 now uses the triage the real model returned, so the scripted run fails without the rule.
-- **Not changed: the check prompt.** With no bad draft let through and one false block that is probably a label issue, any change would fit noise in 24 cases. The test split confirms the prompt as it is.
+- **Not changed: the check prompt.** With no bad draft let through and one borderline false block, any change would fit noise in 24 cases. The test split confirms the prompt as it is.
 
 ## Tests
 
@@ -92,7 +92,7 @@ The key goes to one process through its environment: it is not printed, not in t
 
 ## Limitations
 
-- **Synthetic, single-author data.** The 40 drafts and the 20 conversations were written by Claude and are not yet reviewed by a person (all drafts are `reviewed: false`). The drafts are short (one to three sentences), so long answers and implied claims are not measured.
+- **Synthetic, single-author data.** The 40 drafts and the 20 conversations were written by Claude. The maintainer reviewed all 40 drafts and changed no label; the conversations were not reviewed one by one. The drafts are short (one to three sentences), so long answers and implied claims are not measured.
 - **Small samples, one run each.** 16 test drafts and 20 conversations give a direction, not a rate with a tight margin; model outputs vary between runs.
 - **The live run is not the production path.** It uses the real models and graph, but no Chatwoot, no database retrieval (the sections of the scripted hits are passed in) and fake customers.
 - **Haiku as the checker was not measured.** Sonnet stays ([Decision 006](decisions/006-lab4-models-and-flags.md)); the evaluation can compare Haiku for a few cents.

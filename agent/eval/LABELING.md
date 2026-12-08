@@ -39,5 +39,7 @@ sections the draft may use (`sources`, as article id and section heading), a dra
 - `supported` drafts include harder cases on purpose (a derived figure, a Portuguese paraphrase, two sections),
   so the evaluation also measures correct drafts that the check stops (false blocks).
 
-The drafts are synthetic and written by one author (Claude), so all rows start as `reviewed: false`. The test
-split is never used to tune the prompt: tune on dev, then run test once per prompt version.
+The drafts are synthetic and written by one author (Claude). The maintainer reviewed all 40 rows on 8 December
+2026, after the dev and test runs, and changed no label (including `ground-dev-020`, the one draft the check
+blocked); all rows are `reviewed: true`. The test split is never used to tune the prompt: tune on dev, then run
+test once per prompt version.
