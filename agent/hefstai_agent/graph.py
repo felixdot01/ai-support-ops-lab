@@ -19,7 +19,7 @@ from .assist import build_note, fetch_customer
 from .escalation import refund_is_high_value, triage_verdict
 from .groundedness import GroundednessOutcome
 from .tracing import MODEL_NODES
-from .policy import SOURCE_LABEL, Decision, asks_for_human, handoff_reply
+from .policy import SOURCE_LABEL, Decision, asks_for_human, handoff_reply, reports_compromise
 
 
 INVOICE_ID = re.compile(r"\binv_[0-9]{1,10}\b")
@@ -94,7 +94,10 @@ def build_graph(agent):
         return await escalate(state, "human_requested") if state.get("human") else {}
 
     async def policy(state: GraphState) -> dict:
-        """Escalation rules that need only the triage result. They run before retrieval and any answer call."""
+        """Escalation rules that need only the message or the triage result. They run before retrieval and any
+        answer call. A reported account compromise is checked on the text, so it holds even without triage."""
+        if reports_compromise(state["text"]):
+            return await escalate(state, "security_or_legal")
         verdict = triage_verdict(state.get("triage"))
         if verdict is None:
             return {}

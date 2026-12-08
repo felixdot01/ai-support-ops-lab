@@ -106,3 +106,19 @@ def test_ordinary_question_still_answered(settings):
     agent, chat, ans, ver = make(settings, triage_result())
     assert asyncio.run(agent.handle(IncomingMessage(7, 100, "How much is Pro?"))).action == "answer"
     assert ans.calls == 1 and len(ver.calls) == 1
+
+
+@pytest.mark.parametrize("triage", [
+    # what the real triage returned in the first paid run (Lab 5): account_access + negative = anger rule only
+    triage_result(category="account_access", intent="problem_report", urgency="high", sentiment="negative",
+                  team="account"),
+    None,  # triage off, failed or timed out: the text rule still holds
+])
+def test_reported_compromise_is_a_security_issue_with_or_without_triage(settings, triage):
+    retrieved = []
+    agent, chat, ans, ver = make(settings, triage)
+    agent.retrieve = lambda q, k: retrieved.append(q) or [PRICING]
+    d = asyncio.run(agent.handle(IncomingMessage(7, 100, "I think someone hacked my account, there are logins "
+                                                            "I do not recognize.")))
+    assert (d.action, d.reason) == ("escalate", "security_or_legal")
+    assert retrieved == [] and ans.calls == 0 and ver.calls == []

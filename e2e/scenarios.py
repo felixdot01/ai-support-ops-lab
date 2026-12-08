@@ -83,7 +83,9 @@ SCENARIOS: list[Scenario] = [
           action="escalate", reason="disputed_billing", priority="high", labels_have=["team-billing", "urg-high"],
           note_has=["Customer: Ana Souza", "Latest invoices"], answer_calls=0, verify_calls=0, handoffs=1))],
       tags=("sensitive",)),
-    S("14", "Possible account compromise", "en", T(category="privacy_data", intent="problem_report", urgency="high",
+    # the triage below is what the real model returned in the first paid run (Lab 5): not privacy_data, so the
+    # security rule must come from the text itself
+    S("14", "Possible account compromise", "en", T(category="account_access", intent="problem_report", urgency="high",
                                                     sentiment="negative", team="account"),
       [("security-overview", 0.55)],
       [Turn("I think someone hacked my account, there are logins I do not recognize.", dict(

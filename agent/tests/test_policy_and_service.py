@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from conftest import CREDITS, PRICING, REFUND, FakeAnswerer, FakeChatwoot, answer
 
-from hefstai_agent.policy import asks_for_human, guess_language
+from hefstai_agent.policy import asks_for_human, guess_language, reports_compromise
 from hefstai_agent.service import IncomingMessage, SupportAgent, parse_event
 
 
@@ -150,3 +150,30 @@ def test_parse_event_accepts_customer_message_in_bot_conversation():
 ])
 def test_parse_event_ignores_other_events(change):
     assert parse_event({**BASE_EVENT, **change}) is None
+
+
+@pytest.mark.parametrize("text", [
+    "I think someone hacked my account, there are logins I do not recognize.",
+    "There are sign-ins I don't recognize on my account", "Someone else logged into my account last night",
+    "My account was compromised", "unauthorized access to our workspace", "a hacker got my password",
+    "Acho que minha conta foi hackeada", "Invadiram minha conta!", "Alguém entrou na minha conta",
+    "Tem acessos que eu não reconheço", "Vi logins que não fiz", "Minha senha foi vazada",
+])
+def test_account_compromise_is_detected(text):
+    assert reports_compromise(text)
+
+
+@pytest.mark.parametrize("text", [
+    "How do I reset my password?", "Esqueci minha senha", "Is my data safe from hackers?",
+    "Why was my new password rejected?", "Como vejo quem acessou um documento?", "How do I turn on 2FA?",
+    "Can I see which devices are logged in?", "Como evitar invasão de conta?",
+])
+def test_ordinary_security_questions_are_not_compromise_reports(text):
+    assert not reports_compromise(text)
+
+
+def test_linear_flow_hands_off_a_reported_compromise_before_retrieval(settings):
+    agent, chat, ans = make(settings, [PRICING], answer())
+    agent.retrieve = lambda q, k: pytest.fail("no retrieval for a security issue")
+    d = run(agent, "Alguém entrou na minha conta e mudou meu e-mail")
+    assert (d.action, d.reason) == ("escalate", "security_or_legal") and ans.calls == 0
