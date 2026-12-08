@@ -1,6 +1,6 @@
 # Lab 4: RAG agent with human-in-the-loop
 
-Status: built and tested with scripted models in CI (December 2026). **Not deployed**: the new flow is off by default (`GRAPH_ENABLED=false`) and has not run against the real Anthropic API, the VPS database or Langfuse Cloud. Builds on [Lab 2](lab-02-agent.md) (answers with a cited source) and [Lab 3](lab-03-triage.md) (triage, routing, SLA risk).
+Status: built and tested with scripted models in CI, then deployed on the VPS on 7 December 2026. The flow is off by default in the code (`GRAPH_ENABLED=false`) and switched on, with Langfuse traces, in the server's `agent/.env`. The business API (`bizapi/`) is not deployed yet. See [Cost](#cost) for the first real messages and [Limitations](#limitations). Builds on [Lab 2](lab-02-agent.md) (answers with a cited source) and [Lab 3](lab-03-triage.md) (triage, routing, SLA risk).
 
 ## Problem
 
@@ -157,7 +157,7 @@ To turn everything off, set the flags to `false` and recreate the container. The
 
 ## Limitations
 
-- **The business API trusts the customer id the agent sends.** It authenticates the agent with a key, not the customer in the chat. The agent takes the id from the Chatwoot contact identifier, never from the message text, but that is only trustworthy if the widget's identity validation (an HMAC of the identifier) is turned on. It is not configured yet, so do not connect the API to real customer data before it is. The steps and a hash helper are in the [runbook](runbook.md#widget-identity-validation-before-the-business-api-touches-real-data) (Lab 5).
+- **The business API trusts the customer id the agent sends.** It authenticates the agent with a key, not the customer in the chat. The agent takes the id from the Chatwoot contact identifier, never from the message text, but that is only trustworthy if the widget's identity validation (an HMAC of the identifier) is turned on. [Lab 5](lab-05-evaluation.md#deployment-8-december-2026) turned it on and tested it from a local signed page; the business API is still not connected. The steps and a hash helper are in the [runbook](runbook.md#widget-identity-validation-before-the-business-api-touches-real-data).
 - **The business API keeps its data in memory.** If the service restarts, the refund requests created so far are lost and the synthetic customers are reloaded. A real system needs a database.
 - **Only a small part has run on real services.** The graph is deployed on the VPS with `GRAPH_ENABLED` and `LANGFUSE_ENABLED` on, and three real widget messages (a pricing question, a request for a person, a refund request) behaved as designed, with clean traces in Langfuse Cloud. The business API is not connected there. The 20 conversations use scripted models: they prove the flow, the rules and the copy, not the quality of Haiku or Sonnet. [Lab 5](lab-05-evaluation.md) ran them with the real models (20 of 20 after one fix).
 - **The groundedness check is a model.** It uses the same family as the answer and can be wrong both ways: letting an unsupported claim through, or blocking a correct answer (which only costs a hand-off). [Lab 5](lab-05-evaluation.md) measured it on 40 labelled drafts: no bad draft let through, one correct draft blocked.

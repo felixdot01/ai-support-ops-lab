@@ -77,7 +77,7 @@ flowchart LR
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
 - [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
-- [ ] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; built and tested with scripted models, **not deployed** (off by default)
+- [x] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; tested with scripted models and deployed on 7 December 2026. The simulated business API is **not deployed** yet
 - [x] **Lab 5: Evaluation with the real models** ([docs](docs/lab-05-evaluation.md)): the 20 conversations with Haiku and Sonnet, 40 labelled drafts for the fact-checker, policy compliance per rule, one fix measured before and after; USD 0.17 in total
 - [ ] Later labs: quality assurance
 - [ ] Portfolio packaging
