@@ -2,9 +2,9 @@
 id: billing-and-invoices
 title: Billing, payment methods and invoices
 category: policy
-tags: [billing, invoice, payment, card, vat, failed payment]
-sensitive: true
-last_reviewed: 2026-12-01
+tags: [billing, invoice, payment, card, vat, receipt]
+sensitive: false
+last_reviewed: 2026-12-09
 ---
 
 # Billing, payment methods and invoices
@@ -27,14 +27,6 @@ To add a company name, address or VAT number to future invoices, edit **Settings
 
 Prices exclude VAT. VAT is added at checkout based on your billing country. Business customers in the EU with a valid VAT number are not charged VAT (reverse charge).
 
-## Failed payments
+## Payment problems and unexpected charges
 
-If a payment fails, we retry the card **3 times over 7 days** and email the owner each time. If all retries fail, the workspace is moved to the Free plan. Your documents are kept; features above the Free plan stop working until you pay.
-
-## Unexpected or duplicate charges
-
-If you see a charge you do not recognize or were charged twice, **do not open a dispute with your bank first**. Contact support and ask for the billing team; a human will check the payment. Bank disputes freeze the account while they are investigated.
-
-## What support can and cannot do in chat
-
-The AI assistant can explain billing rules. Refunds, corrected invoices, charge investigations and payment problems are always handled by a person from the billing team. See [Refund policy](05-refund-policy.md).
+Failed payments, charges you do not recognize, refunds and corrected invoices are handled by a person from the billing team. See [Billing problems and help from a person](21-billing-problems.md).

@@ -7,14 +7,16 @@ ARTICLES = Path(__file__).resolve().parents[2] / "kb" / "articles"
 
 def test_all_articles_parse_with_unique_ids():
     articles = load_articles(ARTICLES)
-    assert 15 <= len(articles) <= 20
+    assert 15 <= len(articles) <= 21
     assert len({a.id for a in articles}) == len(articles)
     assert {a.category for a in articles} <= {"faq", "policy", "plans", "troubleshooting"}
 
 
 def test_sensitive_topics_are_flagged():
     sensitive = {a.id for a in load_articles(ARTICLES) if a.sensitive}
-    assert {"billing-and-invoices", "refund-policy", "security-overview"} <= sensitive
+    assert {"billing-problems", "refund-policy", "security-overview", "two-factor-authentication"} <= sensitive
+    # payment methods, invoices and VAT are billing rules the assistant can explain (Lab 8)
+    assert "billing-and-invoices" not in sensitive
 
 
 def test_chunks_follow_sections_and_carry_a_header():
