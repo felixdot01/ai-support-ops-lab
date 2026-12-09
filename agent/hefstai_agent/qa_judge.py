@@ -136,31 +136,48 @@ def _without_source(text: str) -> str:
 
 
 def sheet_items(run_rows: list[dict], cases: dict[str, dict], n: int = 40, seed: int = 8) -> list[dict]:
-    """Pick n graded items: sent answers first, then stopped drafts, balanced by language, one per ticket.
-    Deterministic for a given input. Items alternate dev and test so both splits get the same mix."""
-    pool: dict[str, dict] = {}
+    """Pick n graded items, balanced by language: sent answers first, then stopped drafts, one per ticket; when
+    that is not enough, another run's different text for a ticket already picked. Deterministic for a given input.
+    The split is by ticket, alternating dev and test within each language, so both splits get the same mix and
+    two versions of one ticket never land on both sides."""
+    first: dict[str, dict] = {}
+    extra: list[dict] = []
+    seen: set[tuple[str, str]] = set()
     for kind, field in (("sent", "reply"), ("stopped_draft", "draft")):
         for r in run_rows:
-            if r.get(field) and r["id"] not in pool:
-                pool[r["id"]] = {"run": r["run"], "ticket": r["id"], "lang": r["lang"], "kind": kind,
-                                 "question": cases[r["id"]]["text"], "answer": _without_source(r[field]),
-                                 "cited": " ".join(r["cited"] or cases[r["id"]]["articles"])}
+            answer = _without_source(r.get(field) or "")
+            if not answer or (r["id"], answer) in seen:
+                continue
+            seen.add((r["id"], answer))
+            item = {"run": r["run"], "ticket": r["id"], "lang": r["lang"], "kind": kind,
+                    "question": cases[r["id"]]["text"], "answer": answer,
+                    "cited": " ".join(r["cited"] or cases[r["id"]]["articles"])}
+            if r["id"] in first:
+                extra.append(item)
+            else:
+                first[r["id"]] = item
     rng = random.Random(seed)  # noqa: S311  # nosec B311 (a fixed shuffle for a reproducible sheet)
-    by_lang = {lang: sorted((i for i in pool.values() if i["lang"] == lang), key=lambda i: (i["kind"] != "sent", i["ticket"]))
-               for lang in ("en", "pt")}
-    for items in by_lang.values():
-        sent = [i for i in items if i["kind"] == "sent"]
-        drafts = [i for i in items if i["kind"] != "sent"]
-        rng.shuffle(sent)
-        rng.shuffle(drafts)
-        items[:] = sent + drafts
+    by_lang: dict[str, list[dict]] = {}
+    for lang in ("en", "pt"):
+        order = []
+        for group in ([i for i in first.values() if i["kind"] == "sent"],
+                      [i for i in first.values() if i["kind"] != "sent"], extra):
+            group = sorted((i for i in group if i["lang"] == lang), key=lambda i: (i["ticket"], i["run"]))
+            rng.shuffle(group)
+            order += group
+        by_lang[lang] = order
     picked: list[dict] = []
     while len(picked) < n and (by_lang["en"] or by_lang["pt"]):
         for lang in ("en", "pt"):
             if by_lang[lang] and len(picked) < n:
                 picked.append(by_lang[lang].pop(0))
+    split: dict[str, str] = {}
+    count = {"en": 0, "pt": 0}
     for k, item in enumerate(picked, 1):
-        item.update(item=f"g{k:02d}", split="dev" if k % 2 else "test", maintainer_verdict="", maintainer_note="")
+        if item["ticket"] not in split:
+            split[item["ticket"]] = "dev" if count[item["lang"]] % 2 == 0 else "test"
+            count[item["lang"]] += 1
+        item.update(item=f"g{k:02d}", split=split[item["ticket"]], maintainer_verdict="", maintainer_note="")
     return picked
 
 

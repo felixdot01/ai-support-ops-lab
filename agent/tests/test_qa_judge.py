@@ -71,6 +71,20 @@ def test_sheet_is_balanced_deterministic_and_split():
     assert sum(i["split"] == "dev" for i in items) == 20
     assert all("Source:" not in i["answer"] for i in items)
     assert len({i["ticket"] for i in items}) == 40
+    for lang in ("en", "pt"):
+        assert sum(i["split"] == "dev" for i in items if i["lang"] == lang) == 10
+
+
+def test_sheet_adds_other_versions_of_a_ticket_in_the_same_split():
+    rows = _run_rows()[:20]
+    rows += [dict(r, run="haiku-check", reply=r["reply"].replace("Answer", "Other answer") if r["id"] != "qa-test-001" else r["reply"])
+             for r in rows]
+    cases = {r["id"]: {"text": "q", "articles": []} for r in rows}
+    items = qa_judge.sheet_items(rows, cases, n=40)
+    assert len(items) == 39  # qa-test-001 has the same text in both runs, so it counts once
+    split = {}
+    for i in items:
+        assert split.setdefault(i["ticket"], i["split"]) == i["split"]
 
 
 def test_sheet_tops_up_with_stopped_drafts():
