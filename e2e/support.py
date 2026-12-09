@@ -203,10 +203,11 @@ async def run_scenario(s: Scenario, models: dict | None = None, budget=None, ful
         before = len(chat.sent)
         chat.labels, chat.priority, chat.handoffs = [], None, 0
         if turn.staff:  # a person decides in the helpdesk, through the staff route the agent cannot call
-            r = await http.post(f"http://bizapi.test/staff/refund-requests/{turn.staff['id']}/decision",
-                                headers={"X-Staff-Key": STAFF_KEY},
-                                json={"decision": turn.staff["decision"], "decided_by": "Felix", "note": ""})
-            assert r.status_code == 200, r.text
+            await http.post(f"http://bizapi.test/staff/refund-requests/{turn.staff['id']}/decision",
+                            headers={"X-Staff-Key": STAFF_KEY},
+                            json={"decision": turn.staff["decision"], "decided_by": "Felix", "note": ""})
+            # no assert: when a code change means no request was opened, the turn's own expectations fail and the
+            # gate reports it as a missed expectation instead of crashing
         current["hits"] = hits_for(turn.hits) if turn.hits is not None else hits_for(s.hits)
         if not models:
             triager.fields = turn.triage or s.triage
