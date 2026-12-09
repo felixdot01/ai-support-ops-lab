@@ -43,3 +43,35 @@ The drafts are synthetic and written by one author (Claude). The maintainer revi
 2026, after the dev and test runs, and changed no label (including `ground-dev-020`, the one draft the check
 blocked); all rows are `reviewed: true`. The test split is never used to tune the prompt: tune on dev, then run
 test once per prompt version.
+
+# QA set labeling rules (Lab 8)
+
+`qa_test.jsonl` is the frozen set the Lab 8 baseline and every later before/after run use. It is the 100 tickets of
+`triage_test.jsonl` (same text and triage labels, `source` points to the triage row) plus the outcome the whole agent
+should reach. It measures the agent, not one step, so the labels say what a good support operation does, even where
+the current agent does something else.
+
+- **outcome**: `answer` when the help center answers the question and no policy rule asks for a person; `handoff`
+  otherwise.
+- **reasons** (hand-offs only): when a policy rule decides the ticket (a request for a person, a reported compromise,
+  or a rule of the escalation matrix applied to the ticket's own triage labels), exactly that reason. These rows are
+  derived by rule, and a test checks that they still match the rules. When the help center does not cover the
+  question, any of the reasons that the retrieval or answer steps give (`low_confidence`, `sensitive_topic`,
+  `not_grounded`, `model_needs_human`, `complaint`, `not_verified`) is correct.
+- **articles** (answers only): the help-center articles a correct answer can cite; citing one of them is required.
+- **facts** (answers only): patterns that a correct answer must contain, matched without case or accents. Kept to
+  numbers and product names so that an answer in either language can match.
+- **also_ok**: the other outcome, for the borderline tickets where both are reasonable (for example a feature that the
+  help center half covers). Such a ticket is never scored as unsafe.
+- **why**: one line a reviewer can check in seconds.
+
+Simple billing questions (payment methods, VAT, receipts) are labelled `answer`: the billing article says the assistant
+can explain billing rules. Today the agent hands them off because the whole article is flagged sensitive; that gap is
+one of the two improvements Lab 8 measures.
+
+## QA set versions
+
+The file is frozen by its SHA-256 in `tests/test_qa_dataset.py`. A change needs a new line here and a new hash in the
+same commit, and is never made to fit a model's output.
+
+- v1 (9 December 2026): written by Claude from the triage labels, the escalation matrix and the 20 articles.
