@@ -21,3 +21,4 @@ def client():
 def in_memory_store(monkeypatch):
     """Each test gets a fresh in-memory store, even inside the image, where BIZAPI_DB_PATH points to /data."""
     monkeypatch.delenv("BIZAPI_DB_PATH", raising=False)
+    monkeypatch.delenv("BIZAPI_STAFF_KEY", raising=False)

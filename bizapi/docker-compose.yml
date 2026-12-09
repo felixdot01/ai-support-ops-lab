@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:8200:8200"
     env_file:
-      - .env          # BIZAPI_KEY only
+      - .env          # BIZAPI_KEY and, since Lab 8, BIZAPI_STAFF_KEY
     volumes:
       - bizapi_data:/data   # SQLite file with the refund requests
     restart: unless-stopped

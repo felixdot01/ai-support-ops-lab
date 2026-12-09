@@ -3,8 +3,9 @@
 Design rules:
 - Every route needs X-API-Key (constant-time compare); no key configured = the app refuses to start.
 - Customer data is only reachable by customer id; the agent passes the id of the conversation's customer.
-- There is deliberately NO route that approves, issues or cancels a refund. A request is created with
-  status "pending_approval" and a human works it in the helpdesk.
+- The agent's key cannot approve, issue or cancel a refund. A request is created with status
+  "pending_approval" and a person decides it (Lab 8) through the /staff routes, which also need a second key,
+  BIZAPI_STAFF_KEY, that only staff hold. The agent never has it. Without that key the staff routes do not exist.
 - Refund requests are stored in SQLite (BIZAPI_DB_PATH), so they survive a restart; without a path they live in
   memory (tests).
 """
@@ -13,13 +14,13 @@ from __future__ import annotations
 import hmac
 import os
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Path
 from pydantic import BaseModel, Field
 
 from . import data
-from .store import AlreadyRequested, RefundStore
+from .store import AlreadyDecided, AlreadyRequested, RefundStore, UnknownRequest
 
 REFUND_HUMAN_REVIEW_EUR = 50.0  # above this the agent assist flags the request as high value
 
@@ -29,10 +30,19 @@ class RefundRequestIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
-def create_app(api_key: str | None = None, db_path: str | None = None) -> FastAPI:
+class RefundDecisionIn(BaseModel):
+    decision: Literal["approved", "denied"]
+    decided_by: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9 ._-]{1,39}$")  # the staff member's name in the helpdesk
+    note: str = Field(default="", max_length=500)
+
+
+def create_app(api_key: str | None = None, db_path: str | None = None, staff_key: str | None = None) -> FastAPI:
     key = api_key or os.environ.get("BIZAPI_KEY", "")
     if len(key) < 16:
         raise SystemExit("BIZAPI_KEY must be set and at least 16 characters.")
+    staff = staff_key if staff_key is not None else os.environ.get("BIZAPI_STAFF_KEY", "")
+    if staff and (len(staff) < 16 or hmac.compare_digest(staff.encode(), key.encode())):
+        raise SystemExit("BIZAPI_STAFF_KEY must be at least 16 characters and differ from BIZAPI_KEY.")
 
     customers = data.seed_customers()
     invoices = data.seed_invoices()
@@ -101,5 +111,24 @@ def create_app(api_key: str | None = None, db_path: str | None = None) -> FastAP
     def list_refunds(customer_id: str) -> list[dict]:
         customer_or_404(customer_id)
         return refunds.for_customer(customer_id)
+
+    if staff:
+        def staff_auth(x_staff_key: Annotated[str | None, Header()] = None) -> None:
+            if not x_staff_key or not hmac.compare_digest(x_staff_key.encode(), staff.encode()):
+                raise HTTPException(status_code=403, detail="staff key required")
+
+        @app.get("/staff/refund-requests", dependencies=[Depends(staff_auth)])
+        def pending_refunds() -> list[dict]:
+            return refunds.pending()
+
+        @app.post("/staff/refund-requests/{request_id}/decision", dependencies=[Depends(staff_auth)])
+        def decide_refund(request_id: Annotated[str, Path(pattern=r"^ref_[0-9]{4,10}$")], body: RefundDecisionIn) -> dict:
+            try:
+                return refunds.decide(request_id, body.decision, body.decided_by, body.note,
+                                      decided=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            except UnknownRequest:
+                raise HTTPException(status_code=404, detail="refund request not found") from None
+            except AlreadyDecided:
+                raise HTTPException(status_code=409, detail="this refund request was already decided") from None
 
     return app
