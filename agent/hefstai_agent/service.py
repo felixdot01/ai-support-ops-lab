@@ -27,10 +27,27 @@ class IncomingMessage:
     conversation_id: int
     message_id: int
     text: str
-    customer_id: str | None = None  # business-API id from the Chatwoot contact identifier, never from message text
+    customer_id: str | None = None  # business-API id from a verified contact identifier, never from message text
 
 
-def parse_event(payload: dict) -> IncomingMessage | None:
+def verified_customer_id(payload: dict, verified_inbox_id: int | None) -> str | None:
+    """The business-API customer id of the sender, or None. Fails closed: the contact identifier counts only when
+    the conversation is in the widget inbox that enforces identity validation (BIZAPI_INBOX_ID) and Chatwoot marks
+    the contact as HMAC-verified there. An identifier typed in the dashboard, or set through another inbox or the
+    API, is ignored. The message text is never a source of the id."""
+    if verified_inbox_id is None:
+        return None
+    conversation = payload.get("conversation") or {}
+    inbox_id = conversation.get("inbox_id")
+    if type(inbox_id) is not int or inbox_id != verified_inbox_id:  # bool is an int subclass; True is not inbox 1
+        return None
+    if (conversation.get("meta") or {}).get("hmac_verified") is not True:
+        return None
+    identifier = (payload.get("sender") or {}).get("identifier")
+    return identifier if isinstance(identifier, str) and CUSTOMER_ID.fullmatch(identifier) else None
+
+
+def parse_event(payload: dict, verified_inbox_id: int | None = None) -> IncomingMessage | None:
     """Return the customer message to handle, or None for events the bot ignores."""
     if payload.get("event") != "message_created":
         return None
@@ -39,8 +56,7 @@ def parse_event(payload: dict) -> IncomingMessage | None:
     conversation = payload.get("conversation") or {}
     if conversation.get("status") != "pending":
         return None  # a human already owns the conversation
-    identifier = str((payload.get("sender") or {}).get("identifier") or "")
-    customer_id = identifier if CUSTOMER_ID.fullmatch(identifier) else None
+    customer_id = verified_customer_id(payload, verified_inbox_id)
     try:
         return IncomingMessage(int(conversation["id"]), int(payload["id"]), str(payload.get("content") or ""), customer_id)
     except (KeyError, TypeError, ValueError):

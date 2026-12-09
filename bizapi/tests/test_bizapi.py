@@ -88,3 +88,33 @@ def test_no_route_can_approve_or_issue_a_refund(client):
         r = getattr(client, method)(f"/customers/cus_001/refund-requests/{created['id']}")
         assert r.status_code in (404, 405)
     assert client.get("/customers/cus_001/refund-requests").json()[0]["status"] == "pending_approval"
+
+
+def test_refund_requests_survive_a_restart(tmp_path):
+    db = str(tmp_path / "bizapi.sqlite3")
+    first = TestClient(create_app(KEY, db_path=db), headers={"X-API-Key": KEY})
+    created = first.post("/customers/cus_001/refund-requests", json={"invoice_id": "inv_1001", "reason": "x"}).json()
+    second = TestClient(create_app(KEY, db_path=db), headers={"X-API-Key": KEY})  # a new process, same file
+    assert second.get("/customers/cus_001/refund-requests").json() == [created]
+    assert second.post("/customers/cus_001/refund-requests",
+                       json={"invoice_id": "inv_1001", "reason": "x"}).status_code == 409
+
+
+def test_db_path_from_environment(tmp_path, monkeypatch):
+    db = tmp_path / "env.sqlite3"
+    monkeypatch.setenv("BIZAPI_DB_PATH", str(db))
+    TestClient(create_app(KEY), headers={"X-API-Key": KEY}).post(
+        "/customers/cus_002/refund-requests", json={"invoice_id": "inv_2001", "reason": "x"})
+    assert db.exists()
+
+
+def test_stored_reason_is_data_not_sql(client):
+    reason = "x'); DROP TABLE refund_requests; --"
+    client.post("/customers/cus_001/refund-requests", json={"invoice_id": "inv_1001", "reason": reason})
+    assert client.get("/customers/cus_001/refund-requests").json()[0]["reason"] == reason
+
+
+def test_refund_ids_are_sequential(client):
+    a = client.post("/customers/cus_001/refund-requests", json={"invoice_id": "inv_1001", "reason": "x"}).json()
+    b = client.post("/customers/cus_002/refund-requests", json={"invoice_id": "inv_2001", "reason": "x"}).json()
+    assert (a["id"], b["id"]) == ("ref_0001", "ref_0002")

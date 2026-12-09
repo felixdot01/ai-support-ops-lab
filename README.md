@@ -81,6 +81,7 @@ flowchart LR
 - [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
 - [x] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; tested with scripted models and deployed on 7 December 2026. The simulated business API is **not deployed** yet
 - [x] **Lab 5: Evaluation with the real models** ([docs](docs/lab-05-evaluation.md)): the 20 conversations with Haiku and Sonnet, 40 labelled drafts for the fact-checker, policy compliance per rule, one fix measured before and after; USD 0.17 in total
+- [ ] **Lab 6: Business API connected to the agent** ([docs](docs/lab-06-business-api.md)): API in its own hardened container with refund requests in SQLite, account data only for contacts verified in the widget inbox, account questions answered by template ([Decision 008](docs/decisions/008-lab6-account-answers-by-template.md)); built and tested, not deployed yet
 - [ ] Later labs: quality assurance
 - [ ] Portfolio packaging
 
@@ -138,6 +139,7 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Lab 3: Triage evaluation](docs/lab-03-evaluation.md)
 - [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 5: Evaluation with the real models](docs/lab-05-evaluation.md)
+- [Lab 6: Business API connected to the agent](docs/lab-06-business-api.md)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
@@ -146,6 +148,7 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Decision 005: AI-assisted development workflow](docs/decisions/005-ai-assisted-workflow.md)
 - [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
 - [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
+- [Decision 008: Account answers by template, verified contacts only](docs/decisions/008-lab6-account-answers-by-template.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security

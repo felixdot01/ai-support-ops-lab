@@ -244,10 +244,38 @@ Each step is manual and needs the maintainer.
    the public page without a hash starts an anonymous conversation; in the browser console,
    `window.$chatwoot.setUser('cus_001', { identifier_hash: '0'.repeat(64) })` gets a 401; the signed page joins the
    `cus_001` contact and shows its earlier conversations.
-6. Only then set `BIZAPI_BASE_URL` and `BIZAPI_API_KEY` for the agent and recreate the container.
+6. Only then connect the business API: [Business API (Lab 6)](#business-api-lab-6).
 
 To roll back, turn the requirement off (step 5) and empty `BIZAPI_BASE_URL` first, so the agent stops reading
 accounts. If the HMAC token leaks, reset it in the same screen and redeploy the page with the new one.
+
+## Business API (Lab 6)
+
+The simulated business API runs as its own container on `127.0.0.1:8200`, never behind Caddy. The agent reads
+accounts only for contacts that Chatwoot verified in one inbox. Do these steps in order, after the widget identity
+validation above; each one needs the maintainer.
+
+1. Backup first (`bash infra/backup/backup.sh`) and tag the current agent image:
+   `docker tag hefstai-agent:local hefstai-agent:lab5-rollback`.
+2. Check that this Chatwoot version sends the verified flag. With a conversation started from the signed test page,
+   print only the flag (no message text):
+   `docker compose exec -T rails bundle exec rails runner 'c = Conversation.last; puts Conversations::EventDataPresenter.new(c).push_data.dig(:meta, :hmac_verified)'`.
+   It must print `true`. From the public page without a hash it must print `false` or nothing. If it never prints
+   `true`, stop: the agent would never give account data (it fails closed), and the lab doc needs a new plan.
+3. Create the shared key, written to `bizapi/.env` and `agent/.env` without showing it:
+   `cd ~/lab/ai-support-ops-lab/bizapi && cp .env.example .env && chmod 600 .env && bash scripts/new-key.sh`.
+4. Build, test inside the image and start: `docker compose build && docker compose run --rm bizapi python -m pytest -q && docker compose up -d`.
+   Check `docker compose ps` shows `healthy`.
+5. In `agent/.env`: `BIZAPI_BASE_URL=http://127.0.0.1:8200` and `BIZAPI_INBOX_ID=<id of the website inbox>` (the
+   number in the inbox's settings URL). Rebuild and recreate the agent (`cd ../agent && docker compose build && docker compose up -d`).
+6. Test from the widget, each in a fresh private window: signed page as `cus_001` asks "Quantos créditos me restam?"
+   (answer with the numbers and "Fonte: sua conta Hefstai"); public page asks the same (asked to sign in, no
+   numbers); signed page asks for a refund of `inv_1002` (request opened, pending approval). Check the agent log
+   shows `account_answered`, `account_sign_in` and `refund_request` with no message text or account values.
+
+Roll back: empty `BIZAPI_BASE_URL` in `agent/.env` and recreate the agent (account questions go back to the help
+center), then `docker compose down` in `bizapi/`. The `bizapi_data` volume keeps the refund requests; delete it
+only on purpose. Rotate the key with `bash scripts/new-key.sh` and recreate both containers.
 
 ## Read-only access for AI agents (lab-ops)
 

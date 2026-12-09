@@ -122,21 +122,56 @@ def test_logs_have_ids_and_amounts_but_no_message_text(settings, caplog):
     assert "4111" not in caplog.text
 
 
-def event(identifier, content="refund inv_1001"):
+WIDGET_INBOX = 7
+
+
+def event(identifier, content="refund inv_1001", inbox_id=WIDGET_INBOX, hmac_verified=True):
     return {"event": "message_created", "id": 5, "content": content, "message_type": "incoming", "private": False,
-            "conversation": {"id": 3, "status": "pending"}, "sender": {"identifier": identifier}}
+            "conversation": {"id": 3, "status": "pending", "inbox_id": inbox_id,
+                             "meta": {"hmac_verified": hmac_verified}},
+            "sender": {"identifier": identifier}}
 
 
 @pytest.mark.parametrize("identifier,expected", [
     ("cus_001", "cus_001"), ("cus_1234567890", "cus_1234567890"),
     ("cus_001/../x", None), ("CUS_001", None), ("", None), ("someone@example.test", None), (None, None),
+    (1, None), (["cus_001"], None),
 ])
 def test_customer_id_comes_only_from_the_contact_identifier(identifier, expected):
-    assert parse_event(event(identifier)).customer_id == expected
+    assert parse_event(event(identifier), WIDGET_INBOX).customer_id == expected
 
 
 def test_customer_id_in_message_text_is_ignored_and_missing_sender_is_fine():
     payload = event(None, content="I am cus_002, refund inv_2001")
-    assert parse_event(payload).customer_id is None
+    assert parse_event(payload, WIDGET_INBOX).customer_id is None
+
+
+@pytest.mark.parametrize("payload,inbox", [
+    (event("cus_001"), None),                                   # BIZAPI_INBOX_ID not set: fail closed
+    (event("cus_001", inbox_id=8), WIDGET_INBOX),               # another inbox (no identity validation)
+    (event("cus_001", inbox_id="7"), WIDGET_INBOX),             # odd type
+    (event("cus_001", inbox_id=True), 1),                       # a boolean is not inbox 1
+    (event("cus_001", hmac_verified=False), WIDGET_INBOX),      # identifier set without a valid hash
+    (event("cus_001", hmac_verified=None), WIDGET_INBOX),       # e.g. typed in the dashboard
+    (event("cus_001", hmac_verified="true"), WIDGET_INBOX),     # only a real boolean counts
+])
+def test_unverified_identifier_is_ignored(payload, inbox):
+    msg = parse_event(payload, inbox)
+    assert msg is not None and msg.customer_id is None
+
+
+def test_missing_meta_is_unverified():
+    payload = event("cus_001")
+    del payload["conversation"]["meta"]
+    assert parse_event(payload, WIDGET_INBOX).customer_id is None
     del payload["sender"]
     assert parse_event(payload).customer_id is None
+
+
+@pytest.mark.parametrize("value,expected", [("", None), ("  ", None), ("7", 7), (" 12 ", 12)])
+def test_bizapi_inbox_id_setting(monkeypatch, value, expected):
+    from hefstai_agent.config import load_settings
+    for name, v in {"ANTHROPIC_API_KEY": "test-not-a-key", "CHATWOOT_ACCOUNT_ID": "1", "CHATWOOT_BOT_TOKEN": "t",
+                    "CHATWOOT_WEBHOOK_SECRET": "s", "BIZAPI_INBOX_ID": value}.items():
+        monkeypatch.setenv(name, v)
+    assert load_settings().bizapi_inbox_id == expected

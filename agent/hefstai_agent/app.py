@@ -58,7 +58,7 @@ def create_app(agent: SupportAgent) -> FastAPI:
             payload = json.loads(body)
         except ValueError:
             return Response(status_code=400)
-        msg = parse_event(payload) if isinstance(payload, dict) else None
+        msg = parse_event(payload, s.bizapi_inbox_id) if isinstance(payload, dict) else None
         if msg is None:
             return Response(status_code=204)
         if seen.seen_before(f"message:{msg.message_id}"):

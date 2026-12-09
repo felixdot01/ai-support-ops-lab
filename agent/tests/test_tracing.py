@@ -16,7 +16,7 @@ from hefstai_agent.tracing import (
 )
 
 SECRET_TEXT = "my card 4111 1111 1111 1111 was charged twice, call Ana Souza at ana@example.test"
-NODES = {"guard", "triage", "gate", "policy", "retrieve", "answer", "verify", "finalize"}
+NODES = {"guard", "triage", "gate", "policy", "account", "retrieve", "answer", "verify", "finalize"}
 
 
 @pytest.fixture

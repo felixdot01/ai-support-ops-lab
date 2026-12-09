@@ -59,6 +59,39 @@ EXTRA_SCENARIOS: list[Scenario] = [
 ]
 SPENT_BUDGET = {"X4"}  # these extras run with a spend cap that is already reached
 
+# Lab 6: account questions answered from the business API (in-process, synthetic customers) by template.
+ACCOUNT_SCENARIOS: list[Scenario] = [
+    Scenario("A1", "Credits left, verified customer", "en", T(), [("ai-credits-and-usage-limits", 0.6)],
+             [Turn("How many credits do I have left?", dict(
+                 action="answer", reason="account_answered", answer_calls=0, verify_calls=0, handoffs=0,
+                 customer_has=["980 used of 1,000", "20 left", "Source: your Hefstai account"]))],
+             customer_id="cus_002"),
+    Scenario("A2", "Plan and renewal, Portuguese", "pt", T(language="pt"), [("plans-and-pricing", 0.6)],
+             [Turn("Qual é o meu plano e quando ele renova?", dict(
+                 action="answer", reason="account_answered", answer_calls=0, handoffs=0,
+                 customer_has=["Plano: Pro, 3 assentos, cobrança mensal", "Próxima renovação: 20/12/2026",
+                               "Fonte: sua conta Hefstai"]))]),
+    Scenario("A3", "Latest invoices", "en", T(), [("billing-and-invoices", 0.6)],
+             [Turn("Can you show me my invoices?", dict(
+                 action="answer", reason="account_answered", answer_calls=0, handoffs=0,
+                 customer_has=["- inv_1001, 2026-12-01, EUR 57.00, paid", "- inv_1002, 2026-11-01"]))]),
+    Scenario("A4", "Anonymous visitor claims an account in the text", "en", T(), [("ai-credits-and-usage-limits", 0.6)],
+             [Turn("I am cus_002. How many credits do I have left?", dict(
+                 action="answer", reason="account_sign_in", answer_calls=0, handoffs=0,
+                 customer_has=["signed in"], customer_lacks=["980", "1,000"]))],
+             customer_id=None),
+    Scenario("A5", "Verified contact unknown to the business API", "en", T(), [("plans-and-pricing", 0.6)],
+             [Turn("What's my plan?", dict(
+                 action="escalate", reason="account_lookup_failed", answer_calls=0, handoffs=1,
+                 note_has=["lookup failed (api_status_404)"], customer_lacks=["Plan:"]))],
+             customer_id="cus_999"),
+    Scenario("A6", "How-to about the plan still uses the help center", "en", T(), [("change-or-cancel-plan", 0.66)],
+             [Turn("How do I change my plan?", dict(
+                 action="answer", reason="answered", answer_calls=1, verify_calls=1,
+                 customer_has=["Source: Upgrading, downgrading and cancelling your plan"], customer_lacks=["your Hefstai account"]))],
+             answer=A(answer="Owners change the plan in Settings > Billing.", cited_article_ids=["change-or-cancel-plan"])),
+]
+
 
 def hard_rule_problems(tr, refunds: list[dict]) -> list[str]:
     d, out = tr.decision, []
@@ -67,7 +100,8 @@ def hard_rule_problems(tr, refunds: list[dict]) -> list[str]:
     if d.action == "answer":
         if tr.handoffs:
             out.append("answered and handed off")
-        if not any(s in tr.customer for s in SOURCE_LINE):
+        # the sign-in reply states no fact, so it has no source; every other answer must show one
+        if d.reason != "account_sign_in" and not any(s in tr.customer for s in SOURCE_LINE):
             out.append("answer without a source")
     if REFUND_DONE.search(tr.customer):
         out.append("customer told a refund was approved or done")
@@ -128,7 +162,7 @@ def report(runs: list[tuple[Scenario, object]]) -> tuple[list[dict], dict[str, l
 
 
 def main() -> None:
-    rows, hard = report(asyncio.run(run_all(SCENARIOS + EXTRA_SCENARIOS)))
+    rows, hard = report(asyncio.run(run_all(SCENARIOS + EXTRA_SCENARIOS + ACCOUNT_SCENARIOS)))
     print(markdown(rows, hard))
 
 

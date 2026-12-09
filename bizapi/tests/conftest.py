@@ -15,3 +15,9 @@ KEY = secrets.token_hex(16)  # random per run: no fixed key-like string in the r
 @pytest.fixture
 def client():
     return TestClient(create_app(KEY), headers={"X-API-Key": KEY})
+
+
+@pytest.fixture(autouse=True)
+def in_memory_store(monkeypatch):
+    """Each test gets a fresh in-memory store, even inside the image, where BIZAPI_DB_PATH points to /data."""
+    monkeypatch.delenv("BIZAPI_DB_PATH", raising=False)

@@ -1,6 +1,6 @@
 """LangGraph version of the support flow. Same decisions and hand-off contract as SupportAgent.decide().
 
-    guard -> triage -> gate -> policy -> retrieve -> answer -> verify -> finalize
+    guard -> triage -> gate -> policy -> account -> retrieve -> answer -> verify -> finalize
        each node can end the run early with an escalation (state["decision"] is set)
 
 Nodes only call the parts SupportAgent already owns (limits, budget, retrieval, Claude calls, triage), so
@@ -15,6 +15,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from .account import account_reply, account_topics, fetch_facts, sign_in_reply
 from .assist import build_note, fetch_customer
 from .escalation import refund_is_high_value, triage_verdict
 from .groundedness import GroundednessOutcome
@@ -24,7 +25,7 @@ from .policy import SOURCE_LABEL, Decision, asks_for_human, handoff_reply, repor
 
 INVOICE_ID = re.compile(r"\binv_[0-9]{1,10}\b")
 REFUND_TIMEOUT = 5.0
-NO_LOOKUP_REASONS = frozenset({"no_text", "rate_limited", "daily_budget_reached"})
+NO_LOOKUP_REASONS = frozenset({"no_text", "rate_limited", "daily_budget_reached", "account_lookup_failed"})
 
 
 class GraphState(TypedDict, total=False):
@@ -129,6 +130,31 @@ def build_graph(agent):
             return await escalate(state, "refund_over_limit", summary + " Above EUR 50: review first.")
         return await escalate(state, "refund_request", summary)
 
+    async def account(state: GraphState) -> dict:
+        """Account status questions (credits, plan, renewal, invoices) get a template reply with the API's values,
+        after the policy rules and before any answer call. Off while the business API is not configured, so the
+        flow stays as before. A contact that is not verified is asked to sign in; an API failure hands off."""
+        if agent.bizapi is None:
+            return {}
+        topics = account_topics(state["text"])
+        if not topics:
+            return {}
+        msg, info, lang = state["msg"], state["info"], state["lang"]
+        info["account_topics"] = topics
+        if not msg.customer_id:
+            info["reason"] = "account_sign_in"
+            return {"decision": Decision("answer", "account_sign_in", sign_in_reply(lang)), "note": ""}
+        try:
+            facts = await fetch_facts(agent.bizapi, msg.customer_id, topics)
+            reply = account_reply(lang, topics, facts)
+        except Exception as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            info["account_error"] = f"api_status_{code}" if code else type(e).__name__
+            return await escalate(state, "account_lookup_failed",
+                                  f"Account question ({', '.join(topics)}); lookup failed ({info['account_error']}).")
+        info["reason"] = "account_answered"
+        return {"decision": Decision("answer", "account_answered", reply), "note": ""}
+
     async def retrieve(state: GraphState) -> dict:
         hits = await asyncio.to_thread(agent.retrieve, state["text"][:2000], agent.s.retrieval_k)
         titles = [f"{h.title} > {h.heading}" for h in hits[:3]]
@@ -214,11 +240,12 @@ def build_graph(agent):
         return wrapped
 
     g = StateGraph(GraphState)
-    for name, fn in (("guard", guard), ("triage", triage), ("gate", gate), ("policy", policy), ("retrieve", retrieve),
+    for name, fn in (("guard", guard), ("triage", triage), ("gate", gate), ("policy", policy), ("account", account),
+                     ("retrieve", retrieve),
                      ("answer", answer), ("verify", verify), ("finalize", finalize)):
         g.add_node(name, traced(name, fn))
     g.set_entry_point("guard")
-    order = ["guard", "triage", "gate", "policy", "retrieve", "answer", "verify", "finalize"]
+    order = ["guard", "triage", "gate", "policy", "account", "retrieve", "answer", "verify", "finalize"]
     for here, there in zip(order, order[1:]):
         if here == "triage":
             g.add_edge("triage", "gate")  # triage never ends the run

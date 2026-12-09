@@ -1,0 +1,39 @@
+# Simulated business API. From this directory:
+#   bash scripts/new-key.sh          # once: shared key in bizapi/.env and agent/.env
+#   docker compose build
+#   docker compose run --rm bizapi python -m pytest -q
+#   docker compose up -d
+services:
+  bizapi:
+    build: .
+    image: hefstai-bizapi:local
+    # reachable only from the host itself (the agent runs with the host network); never exposed by Caddy
+    ports:
+      - "127.0.0.1:8200:8200"
+    env_file:
+      - .env          # BIZAPI_KEY only
+    volumes:
+      - bizapi_data:/data   # SQLite file with the refund requests
+    restart: unless-stopped
+    # hardening, same as the agent
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    healthcheck:
+      # every route needs the key, so the check sends it from the container's own environment
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8200/incidents', headers={'X-API-Key': os.environ['BIZAPI_KEY']}), timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  bizapi_data:

@@ -14,7 +14,7 @@ Current design: [docs/architecture.md](docs/architecture.md). Decisions: [docs/d
 |---|---|
 | `agent/` | Support agent (FastAPI): webhook, answer, triage, routing, limits, evaluations |
 | `rag/` | Knowledge-base indexer and retrieval (fastembed, pgvector), hybrid search |
-| `bizapi/` | Simulated business API for Lab 4 (account, plan, usage, invoices, refund requests that wait for a person) |
+| `bizapi/` | Simulated business API (Labs 4 and 6): account, plan, usage, invoices, refund requests that wait for a person, stored in SQLite |
 | `e2e/` | The 20 end-to-end conversations (`python -m pytest -q e2e`), the policy compliance report and the paid live run |
 | `kb/articles/` | The 20 help-center articles (source of truth for answers) |
 | `infra/` | Sanitized copies of the server's Chatwoot and Caddy config; backup scripts; the read-only `lab-ops` gate |
