@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Back up the lab's two databases and Chatwoot's uploaded files.
+# Back up the lab's two databases, Chatwoot's uploaded files and the business API's SQLite file.
 # Run it on the VPS by hand (suggested: every 2 days) or from cron. Safe to run again.
 #
 #   bash ~/lab/ai-support-ops-lab/infra/backup/backup.sh
@@ -7,8 +7,9 @@
 # Writes to $BACKUP_DIR (default ~/backups, mode 700), one timestamped set per run:
 #   chatwoot_production-<ts>.dump, hefstai_kb-<ts>.dump   pg_dump custom format (compressed)
 #   chatwoot-storage-<ts>.tar.gz                           Chatwoot attachments volume
-#   SHA256SUMS-<ts>                                        checksums of the three files
-# Each dump is checked with pg_restore --list before it is kept. The newest $KEEP sets
+#   bizapi-<ts>.sqlite3                                    refund requests (SQLite online backup, Lab 7)
+#   SHA256SUMS-<ts>                                        checksums of the files in the set
+# Each dump is checked with pg_restore --list before it is kept; the SQLite copy with PRAGMA integrity_check. The newest $KEEP sets
 # are kept (default 7, about two weeks at one run every 2 days); older sets are deleted.
 # Secrets (.env files) are NOT in the backup: keep them in your password manager.
 set -euo pipefail
@@ -21,6 +22,7 @@ DATABASES=(chatwoot_production hefstai_kb)
 STORAGE_VOLUME="${STORAGE_VOLUME:-chatwoot_storage_data}"
 TAR_IMAGE="${TAR_IMAGE:-pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f}"
 MIN_FREE_MB="${MIN_FREE_MB:-2048}"
+BIZAPI_DIR="${BIZAPI_DIR:-$HOME/lab/ai-support-ops-lab/bizapi}"
 
 [[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || { echo "KEEP must be a positive integer" >&2; exit 1; }
 [[ -f "$CHATWOOT_DIR/docker-compose.yaml" ]] || { echo "no docker-compose.yaml in $CHATWOOT_DIR" >&2; exit 1; }
@@ -58,6 +60,17 @@ else
   echo "storage: volume $STORAGE_VOLUME not found, skipped (set STORAGE_VOLUME)" >&2
 fi
 
+# the business API copies its own SQLite file with the online backup API, so it keeps running
+if [[ -f "$BIZAPI_DIR/docker-compose.yml" ]] \
+    && [[ -n "$(docker compose --project-directory "$BIZAPI_DIR" ps --status running -q bizapi 2>/dev/null)" ]]; then
+  out="$TMP/bizapi-$TS.sqlite3"
+  docker compose --project-directory "$BIZAPI_DIR" exec -T bizapi python -m hefstai_bizapi.backup dump > "$out"
+  [[ "$(head -c 15 "$out")" == "SQLite format 3" ]] || { echo "bizapi: copy is not an SQLite file, stopping" >&2; exit 1; }
+  echo "bizapi: $(du -h "$out" | cut -f1)"
+else
+  echo "bizapi: not running in $BIZAPI_DIR, skipped (start it or set BIZAPI_DIR)" >&2
+fi
+
 (cd "$TMP" && sha256sum -- * > "SHA256SUMS-$TS")
 mv "$TMP"/* "$BACKUP_DIR"/
 
@@ -67,7 +80,7 @@ sets=("$BACKUP_DIR"/SHA256SUMS-*)
 extra=$(( ${#sets[@]} > KEEP ? ${#sets[@]} - KEEP : 0 ))
 for sums in "${sets[@]:0:extra}"; do
   ts="${sums##*/SHA256SUMS-}"
-  rm -f -- "$BACKUP_DIR"/*-"$ts".dump "$BACKUP_DIR"/*-"$ts".tar.gz "$sums"
+  rm -f -- "$BACKUP_DIR"/*-"$ts".dump "$BACKUP_DIR"/*-"$ts".tar.gz "$BACKUP_DIR"/*-"$ts".sqlite3 "$sums"
   echo "removed backup set $ts"
 done
 
