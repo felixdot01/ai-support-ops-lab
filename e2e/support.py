@@ -27,6 +27,7 @@ from hefstai_agent.service import SupportAgent, parse_event  # noqa: E402
 from hefstai_agent.triage import Triage, TriageOutcome  # noqa: E402
 
 BIZ_KEY = "e2e-only-key-for-in-process-api"
+STAFF_KEY = "e2e-only-staff-key-for-decisions"  # the agent's client never gets it
 TEAMS = {"billing": 11, "technical": 12, "account": 13}
 WIDGET_INBOX = 7  # the inbox that enforces identity validation (BIZAPI_INBOX_ID)
 ARTICLES = {a.id: a for a in load_articles(ROOT / "kb" / "articles")}
@@ -101,6 +102,14 @@ class RecordingChatwoot:
 class Turn:
     text: str
     expect: dict = field(default_factory=dict)
+    # multi-turn (Lab 8): each message is triaged and answered on its own, so a turn can script its own models
+    triage: dict | None = None  # replaces the scenario's scripted triage for this turn
+    answer: dict | None = None  # replaces the scenario's scripted answer for this turn
+    hits: list | None = None  # replaces the scenario's retrieval hits for this turn
+    verdict: str | None = None  # replaces the scenario's scripted fact-check verdict (with claims) for this turn
+    claims: list = field(default_factory=list)
+    status: str = "pending"  # Chatwoot conversation status; "open" = a person owns it and the bot must stay silent
+    staff: dict | None = None  # a person's refund decision sent before this turn, e.g. {"id": "ref_0001", "decision": "approved"}
 
 
 @dataclass
@@ -158,11 +167,11 @@ def settings() -> Settings:
                     min_similarity=0.34, max_replies_per_conversation_per_hour=100, max_replies_per_hour=1000)
 
 
-def webhook_event(text: str, message_id: int, customer_id: str | None) -> dict:
+def webhook_event(text: str, message_id: int, customer_id: str | None, status: str = "pending") -> dict:
     """The shape of a Chatwoot message_created webhook, as parse_event expects it."""
     return {"event": "message_created", "id": message_id, "content": text, "message_type": "incoming",
             "private": False,
-            "conversation": {"id": 501, "status": "pending", "inbox_id": WIDGET_INBOX,
+            "conversation": {"id": 501, "status": status, "inbox_id": WIDGET_INBOX,
                              "meta": {"hmac_verified": bool(customer_id)}},
             "sender": {"identifier": customer_id} if customer_id else {}}
 
@@ -173,24 +182,42 @@ async def run_scenario(s: Scenario, models: dict | None = None, budget=None, ful
     retrieves every section of the hit articles (up to RETRIEVAL_K) instead of only the first one."""
     import asyncio
 
-    bizapp = create_bizapi(BIZ_KEY)
+    bizapp = create_bizapi(BIZ_KEY, staff_key=STAFF_KEY)
     http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=bizapp), headers={"X-API-Key": BIZ_KEY},
                               follow_redirects=False)
     biz = BizApiClient("http://bizapi.test", BIZ_KEY, http=http)
     chat = RecordingChatwoot()
-    hits = article_hits(s.hits, settings().retrieval_k) if full_articles else [hit(a, sim) for a, sim in s.hits]
+    def hits_for(pairs):
+        return article_hits(pairs, settings().retrieval_k) if full_articles else [hit(a, sim) for a, sim in pairs]
+
+    current = {"hits": hits_for(s.hits)}
     triager, verifier = ScriptedTriager(s.triage), ScriptedVerifier(s.verdict, s.claims)
     answerer = ScriptedAnswerer(s.answer or answer_fields(language=s.lang))
     if models:
         triager, answerer, verifier = models["triager"], models["answerer"], models["verifier"]
-    agent = SupportAgent(settings(), lambda q, k: hits, answerer, chat, triager, verifier=verifier, bizapi=biz)
+    agent = SupportAgent(settings(), lambda q, k: current["hits"], answerer, chat, triager, verifier=verifier, bizapi=biz)
     if budget is not None:
         agent.budget = budget
     results = []
     for n, turn in enumerate(s.turns, start=1):
         before = len(chat.sent)
         chat.labels, chat.priority, chat.handoffs = [], None, 0
-        msg = parse_event(webhook_event(turn.text, 1000 + n, s.customer_id), WIDGET_INBOX)
+        if turn.staff:  # a person decides in the helpdesk, through the staff route the agent cannot call
+            await http.post(f"http://bizapi.test/staff/refund-requests/{turn.staff['id']}/decision",
+                            headers={"X-Staff-Key": STAFF_KEY},
+                            json={"decision": turn.staff["decision"], "decided_by": "Felix", "note": ""})
+            # no assert: when a code change means no request was opened, the turn's own expectations fail and the
+            # gate reports it as a missed expectation instead of crashing
+        current["hits"] = hits_for(turn.hits) if turn.hits is not None else hits_for(s.hits)
+        if not models:
+            triager.fields = turn.triage or s.triage
+            answerer.fields = turn.answer or s.answer or answer_fields(language=s.lang)
+            verifier.verdict, verifier.claims = (turn.verdict, turn.claims) if turn.verdict else (s.verdict, s.claims)
+        msg = parse_event(webhook_event(turn.text, 1000 + n, s.customer_id, turn.status), WIDGET_INBOX)
+        if turn.status != "pending":
+            assert msg is None, "the bot must ignore a conversation that a person owns"
+            results.append(TurnResult(None, "", "", [], None, 0))
+            continue
         assert msg is not None, "the webhook payload must be accepted"
         decision = await agent.handle(msg)
         sent = chat.sent[before:]

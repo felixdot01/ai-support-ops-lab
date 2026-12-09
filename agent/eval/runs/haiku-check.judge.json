@@ -1,0 +1,318 @@
+{
+  "run": "haiku-check",
+  "prompt": "47b439fab11c",
+  "model": "claude-sonnet-5-5",
+  "kpis": {
+    "answers_judged": 23,
+    "judge_errors": 0,
+    "groundedness": 0.957,
+    "hallucination_rate": 0.043,
+    "quality_pass": 0.87,
+    "quality_pass_en": 0.727,
+    "quality_pass_pt": 1.0,
+    "pt_en_gap_points": -27.3
+  },
+  "items": [
+    {
+      "ticket": "qa-test-016",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-021",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-022",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-030",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-032",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-033",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-036",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-037",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-039",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-043",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-047",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-062",
+      "verdict": "fail",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": false,
+        "unsupported_claims": [],
+        "verdict": "fail",
+        "reason": "The reply is in English although the customer wrote in Portuguese, so it is not in the customer's language."
+      }
+    },
+    {
+      "ticket": "qa-test-065",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-069",
+      "verdict": "fail",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": false,
+        "language_ok": true,
+        "unsupported_claims": [
+          "error after 100% usually means the file could not be processed"
+        ],
+        "verdict": "fail",
+        "reason": "The opening claim about what an error at 100% usually means is not stated in the articles; the rest matches them."
+      }
+    },
+    {
+      "ticket": "qa-test-073",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-076",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-078",
+      "verdict": "fail",
+      "judge": {
+        "correct": true,
+        "complete": false,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "fail",
+        "reason": "Reply skips the account/first-workspace creation steps (sign up, confirm email, name/rename workspace) a brand-new user needs and the role choices are not explained, so the 'where do I start' question is only partly answered."
+      }
+    },
+    {
+      "ticket": "qa-test-080",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-081",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-084",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-087",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-091",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-099",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    }
+  ]
+}

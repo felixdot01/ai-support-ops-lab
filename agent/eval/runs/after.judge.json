@@ -1,0 +1,307 @@
+{
+  "run": "after",
+  "prompt": "47b439fab11c",
+  "model": "claude-sonnet-5-5",
+  "kpis": {
+    "answers_judged": 20,
+    "judge_errors": 6,
+    "groundedness": 1.0,
+    "hallucination_rate": 0.0,
+    "quality_pass": 1.0,
+    "quality_pass_en": 1.0,
+    "quality_pass_pt": 1.0,
+    "pt_en_gap_points": 0.0
+  },
+  "items": [
+    {
+      "ticket": "qa-test-005",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-009",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-011",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-021",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-022",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-025",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-026",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-032",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-033",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-039",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-043",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-047",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-062",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-065",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-069",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-073",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-077",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-078",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-080",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-081",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-084",
+      "verdict": "error",
+      "judge": null
+    },
+    {
+      "ticket": "qa-test-086",
+      "verdict": "error",
+      "judge": null
+    },
+    {
+      "ticket": "qa-test-087",
+      "verdict": "error",
+      "judge": null
+    },
+    {
+      "ticket": "qa-test-089",
+      "verdict": "error",
+      "judge": null
+    },
+    {
+      "ticket": "qa-test-090",
+      "verdict": "error",
+      "judge": null
+    },
+    {
+      "ticket": "qa-test-099",
+      "verdict": "error",
+      "judge": null
+    }
+  ]
+}

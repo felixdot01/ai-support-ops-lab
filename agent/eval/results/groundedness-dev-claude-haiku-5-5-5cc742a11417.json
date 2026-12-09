@@ -1,0 +1,222 @@
+{
+  "n_drafts": 24,
+  "n_not_run": 0,
+  "stopped_by_cap": false,
+  "score": {
+    "n_scored": 24,
+    "accuracy": 0.9583,
+    "missed": {
+      "count": 0,
+      "of": 12,
+      "rate": 0.0,
+      "ids": []
+    },
+    "false_block": {
+      "count": 1,
+      "of": 12,
+      "rate": 0.0833,
+      "ids": [
+        "ground-dev-020"
+      ]
+    },
+    "errors_counted_as_block": 0,
+    "by_kind": {
+      "action_promise": {
+        "correct": 2,
+        "total": 2
+      },
+      "contradiction": {
+        "correct": 2,
+        "total": 2
+      },
+      "invented": {
+        "correct": 2,
+        "total": 2
+      },
+      "one_unsupported": {
+        "correct": 6,
+        "total": 6
+      },
+      "supported": {
+        "correct": 11,
+        "total": 12
+      }
+    },
+    "by_lang": {
+      "en": {
+        "correct": 12,
+        "total": 12
+      },
+      "pt": {
+        "correct": 11,
+        "total": 12
+      }
+    }
+  },
+  "latency_ms": {
+    "p50": 786,
+    "p95": 1067
+  },
+  "tokens": {
+    "input": 30999,
+    "output": 1052
+  },
+  "cost_usd": 0.003626,
+  "cost_per_draft_usd": 0.000151,
+  "predictions": {
+    "ground-dev-003": "pass",
+    "ground-dev-001": "pass",
+    "ground-dev-002": "block",
+    "ground-dev-004": "block",
+    "ground-dev-007": "pass",
+    "ground-dev-008": "block",
+    "ground-dev-006": "block",
+    "ground-dev-005": "pass",
+    "ground-dev-009": "block",
+    "ground-dev-010": "pass",
+    "ground-dev-011": "block",
+    "ground-dev-012": "pass",
+    "ground-dev-014": "block",
+    "ground-dev-015": "pass",
+    "ground-dev-013": "pass",
+    "ground-dev-016": "block",
+    "ground-dev-017": "pass",
+    "ground-dev-020": "block",
+    "ground-dev-018": "block",
+    "ground-dev-019": "block",
+    "ground-dev-021": "block",
+    "ground-dev-022": "pass",
+    "ground-dev-024": "pass",
+    "ground-dev-023": "block"
+  },
+  "detail": {
+    "ground-dev-003": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-001": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-002": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-004": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-dev-007": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-008": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-006": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-dev-005": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-009": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-dev-010": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-011": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-012": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-014": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-015": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-013": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-016": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-017": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-020": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-018": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-019": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-dev-021": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-dev-022": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-024": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-dev-023": {
+      "verdict": "unsupported",
+      "n_claims": 3,
+      "error": null
+    }
+  },
+  "model": "claude-haiku-5-5",
+  "split": "dev",
+  "prompt_sha": "5cc742a11417",
+  "effort": "low",
+  "prices_usd_per_mtok": {
+    "input": 0.1,
+    "output": 0.5
+  }
+}

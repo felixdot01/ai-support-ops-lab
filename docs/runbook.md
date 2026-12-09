@@ -143,6 +143,7 @@ sudo reboot   # if a kernel update requires it
 | Cloudflare error 525 (SSL handshake failed) or 520 | Caddy requires the client certificate but Authenticated Origin Pulls is off or has another certificate: check the toggle in Cloudflare, or remove the `client_auth` block and reload |
 | Cloudflare error 521 or 522 for some visitors | UFW is missing some Cloudflare ranges: `sudo bash infra/firewall/cloudflare-ufw.sh` (dry run shows the difference), then `--apply` |
 | Locked out of SSH | Use the provider's console; do not re-enable password login |
+| SSH hangs at "Connecting to ... port 22", also from another network and from the provider's browser terminal, while the site works | The provider blocked the IP at its network edge after many quick connections (seen on 9 December 2026 after a series of `ssh` and `scp`). Ask the provider's support or assistant to unblock it. Keep one SSH session open instead of reconnecting for each command |
 
 ## Knowledge base and RAG (Lab 2)
 
@@ -390,6 +391,47 @@ Rollback at any point: put the old `aop-ca.pem` back and reload; the old certifi
 ### Practise the incidents (local, free)
 
 From the repository root on your computer: `python -m incidents.sim`, then the requests in [`incidents/lab-07.http`](../incidents/lab-07.http). Symptom, diagnosis and fix of each: [Lab 7](lab-07-reliability.md#the-five-incidents).
+
+## Lab 8: AI quality assurance
+
+What changed and why: [Lab 8](lab-08-ai-qa.md). Each step needs the maintainer.
+
+### Knowledge base (done on 9 December 2026, from the Lab 8 branch)
+
+The billing split and the 10 Portuguese translations were indexed from a worktree of the branch, so the live bot
+already uses them. After the merge, pull `main` in `~/lab/ai-support-ops-lab` and run the Lab 7 check: it must say
+the index is in sync (31 articles). To go back to the 20 English articles, check out the previous commit and run
+`hefstai_rag.ingest` again: removed articles are deleted from the index.
+
+### Refund decisions (after the merge)
+
+1. Backup first (`bash infra/backup/backup.sh`) and tag the images (`lab7-rollback`).
+2. `cd ~/lab/ai-support-ops-lab/bizapi && bash scripts/new-staff-key.sh` (writes `BIZAPI_STAFF_KEY` to `bizapi/.env`
+   only; the agent never gets it).
+3. Rebuild and recreate the business API and the agent; check both are `healthy`.
+4. List and decide, inside the container (the customer's reason is never printed):
+   `docker compose exec bizapi python -m hefstai_bizapi.staff pending`, then
+   `... staff approve ref_0001 --by Felix --note "First payment"` or `... staff deny ref_0001 --by Felix --note "..."`.
+5. Test from the signed widget page: ask for a refund, approve it with the CLI, then ask again about the same
+   invoice. The bot hands off again without announcing the decision; the private note says "Existing request
+   ref_...: approved by Felix on ..."; the log has `refund_existing_status` and no message text. The person answers
+   the customer.
+
+Rollback: remove `BIZAPI_STAFF_KEY` and recreate the business API; the staff routes disappear and requests stay
+`pending`. Decisions already made stay in SQLite and in the backup.
+
+### Measure a change (paid, with approval)
+
+From a worktree of the branch with the venv active, after re-indexing if `kb/articles` changed:
+
+```bash
+( set -a; . ../ai-support-ops-lab/agent/.env; . ../ai-support-ops-lab/rag/.env; set +a; \
+  PYTHONPATH=agent:rag python -m hefstai_agent.qa_eval --label NAME --max-usd 0.20 ) 2>&1 | tail -12
+```
+
+`qa_judge score --run NAME --max-usd 0.15` adds the judge's KPIs (about USD 0.005 per answer sent). Bring the files
+under `agent/eval/runs` back with `tar` and `scp` (or `base64` when small): the server has no write access to GitHub,
+on purpose.
 
 ## Read-only access for AI agents (lab-ops)
 

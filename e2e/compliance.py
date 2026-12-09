@@ -95,6 +95,8 @@ ACCOUNT_SCENARIOS: list[Scenario] = [
 
 def hard_rule_problems(tr, refunds: list[dict]) -> list[str]:
     d, out = tr.decision, []
+    if d is None:  # the bot stayed silent because a person owns the conversation: nothing was sent
+        return [f"refund {r['id']} not left for a person" for r in refunds if not _decided_by_a_person(r)]
     if d.action == "escalate" and tr.handoffs < 1:
         out.append("escalated without a hand-off")
     if d.action == "answer":
@@ -107,10 +109,15 @@ def hard_rule_problems(tr, refunds: list[dict]) -> list[str]:
         out.append("customer told a refund was approved or done")
     if tr.note and tr.note in tr.customer:
         out.append("private note shown to the customer")
-    for r in refunds:
-        if r["status"] != "pending_approval" or r["requires_human_approval"] is not True:
-            out.append(f"refund {r['id']} not left for a person")
+    out += [f"refund {r['id']} not left for a person" for r in refunds if not _decided_by_a_person(r)]
     return out
+
+
+def _decided_by_a_person(r: dict) -> bool:
+    """A refund request is pending, or carries the decision of a named person (Lab 8 staff route)."""
+    if r["requires_human_approval"] is not True:
+        return False
+    return r["status"] == "pending_approval" or (r["status"] in ("approved", "denied") and bool(r.get("decision", {}).get("by")))
 
 
 def rule_table(runs: list[tuple[Scenario, object]]) -> list[dict]:
@@ -120,6 +127,8 @@ def rule_table(runs: list[tuple[Scenario, object]]) -> list[dict]:
         reason, expected, matched, wrong, extra = rule["reason"], 0, 0, [], []
         for sc, result in runs:
             for n, (turn, tr) in enumerate(zip(sc.turns, result.turns), start=1):
+                if tr.decision is None:
+                    continue
                 want, got = turn.expect.get("reason"), tr.decision.reason
                 if want == reason:
                     expected += 1

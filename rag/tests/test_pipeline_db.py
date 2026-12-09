@@ -6,6 +6,7 @@ KB_TEST_DATABASE_URL points to a throwaway database.
 import hashlib
 import os
 import re
+import shutil
 import sys
 
 import numpy as np
@@ -37,8 +38,7 @@ class FakeEmbedder:
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     src = os.path.join(os.path.dirname(__file__), "..", "..", "kb", "articles")
-    for name in sorted(os.listdir(src)):
-        (tmp_path / name).write_text(open(os.path.join(src, name), encoding="utf-8").read(), encoding="utf-8")
+    shutil.copytree(src, tmp_path, dirs_exist_ok=True)
     monkeypatch.setenv("KB_DATABASE_URL", URL)
     monkeypatch.setenv("KB_ARTICLES_DIR", str(tmp_path))
     monkeypatch.setattr("hefstai_rag.embedder.get_embedder", lambda *a, **k: FakeEmbedder())
@@ -57,7 +57,7 @@ def test_ingest_search_update_delete(env, monkeypatch, capsys):
     articles_dir, conn = env
 
     run_ingest(monkeypatch)
-    assert "20 added" in capsys.readouterr().out
+    assert "31 added" in capsys.readouterr().out
     n_chunks = conn.execute("SELECT count(*) FROM kb_chunks").fetchone()[0]
     assert n_chunks > 60
 
@@ -68,17 +68,18 @@ def test_ingest_search_update_delete(env, monkeypatch, capsys):
 
     # second run: nothing changes
     run_ingest(monkeypatch)
-    assert "0 added, 0 updated, 20 unchanged, 0 removed" in capsys.readouterr().out
+    assert "0 added, 0 updated, 31 unchanged, 0 removed" in capsys.readouterr().out
 
-    # edit one article, delete another
+    # edit one article, delete another together with its Portuguese translation
     p = articles_dir / "19-supported-languages-and-browsers.md"
     p.write_text(p.read_text() + "\n## Linux\n\nHefstai works on Linux in Chrome and Firefox.\n")
     (articles_dir / "18-slow-or-failed-generations.md").unlink()
+    (articles_dir / "pt" / "18-geracoes-lentas-ou-com-falha.md").unlink()
     run_ingest(monkeypatch)
     out = capsys.readouterr().out
-    assert "0 added, 1 updated, 18 unchanged, 1 removed" in out
+    assert "0 added, 1 updated, 28 unchanged, 2 removed" in out
     assert conn.execute(
-        "SELECT count(*) FROM kb_chunks WHERE article_id = 'slow-or-failed-generations'"
+        "SELECT count(*) FROM kb_chunks WHERE article_id LIKE 'slow-or-failed-generations%'"
     ).fetchone()[0] == 0
     assert conn.execute(
         "SELECT count(*) FROM kb_chunks WHERE heading = 'Linux'"
@@ -131,7 +132,7 @@ def test_check_reports_an_edited_article_until_ingest_runs(env, monkeypatch, cap
     run_ingest(monkeypatch)
     with pytest.raises(SystemExit) as ok:
         run_ingest(monkeypatch, "--check")
-    assert ok.value.code == 0 and "index in sync: 20 articles" in capsys.readouterr().out
+    assert ok.value.code == 0 and "index in sync: 31 articles" in capsys.readouterr().out
 
     p = articles_dir / "02-plans-and-pricing.md"
     p.write_text(p.read_text().replace("EUR 19 |", "EUR 21 |"))

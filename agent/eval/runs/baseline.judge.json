@@ -1,0 +1,264 @@
+{
+  "run": "baseline",
+  "prompt": "47b439fab11c",
+  "model": "claude-sonnet-5-5",
+  "kpis": {
+    "answers_judged": 19,
+    "judge_errors": 0,
+    "groundedness": 1.0,
+    "hallucination_rate": 0.0,
+    "quality_pass": 0.947,
+    "quality_pass_en": 0.857,
+    "quality_pass_pt": 1.0,
+    "pt_en_gap_points": -14.3
+  },
+  "items": [
+    {
+      "ticket": "qa-test-021",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-022",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-032",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-033",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-036",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-037",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-039",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-043",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-047",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-065",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-073",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-078",
+      "verdict": "fail",
+      "judge": {
+        "correct": true,
+        "complete": false,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "fail",
+        "reason": "Reply covers inviting people but omits the account/first-workspace steps (sign up, name the workspace in Settings > Workspace, trial) that a new user asking where to start likely needs."
+      }
+    },
+    {
+      "ticket": "qa-test-080",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-081",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-084",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-086",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-087",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-090",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    },
+    {
+      "ticket": "qa-test-099",
+      "verdict": "pass",
+      "judge": {
+        "correct": true,
+        "complete": true,
+        "grounded": true,
+        "language_ok": true,
+        "unsupported_claims": [],
+        "verdict": "pass",
+        "reason": "ok"
+      }
+    }
+  ]
+}

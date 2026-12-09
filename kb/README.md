@@ -12,12 +12,31 @@ id: refund-policy            # stable id, used as the citation key
 title: Refund policy
 category: policy             # faq | policy | plans | troubleshooting
 tags: [refund, billing]
-sensitive: true              # topic always goes to a human (billing, security, account recovery, deletion)
+sensitive: true              # topic always goes to a human (billing problems, refunds, security, account recovery, deletion)
 last_reviewed: 2026-12-01
 ---
 ```
 
 Sections use `##` headings. The chunker splits on these headings, so keep one topic per section.
+
+Until Lab 8 the whole billing article was sensitive, so even "do you accept PayPal?" went to a person. Lab 8 moved
+failed payments, unexpected charges and what only a person can do into [Billing problems](articles/21-billing-problems.md)
+(sensitive) and left payment methods, invoices and VAT, which the assistant may explain, in the billing article.
+
+## Portuguese translations
+
+`articles/pt/` holds Brazilian Portuguese translations of the 10 articles that Portuguese tickets need most (Lab 8).
+A translation adds two fields and keeps everything else of the original, including `sensitive`; the indexer refuses a
+translation that breaks these rules:
+
+```yaml
+id: plans-and-pricing-pt       # always <original id>-pt
+translation_of: plans-and-pricing
+lang: pt
+```
+
+A translation is indexed next to its original. A citation of `plans-and-pricing-pt` counts as `plans-and-pricing` in
+the evaluations. When an English article changes, update its translation in the same pull request.
 
 ## Articles
 
@@ -26,7 +45,7 @@ Sections use `##` headings. The chunker splits on these headings, so keep one to
 | [Getting started with Hefstai](articles/01-getting-started.md) | faq | false |
 | [Plans and pricing](articles/02-plans-and-pricing.md) | plans | false |
 | [AI credits and usage limits](articles/03-ai-credits-and-usage-limits.md) | faq | false |
-| [Billing, payment methods and invoices](articles/04-billing-and-invoices.md) | policy | true |
+| [Billing, payment methods and invoices](articles/04-billing-and-invoices.md) | policy | false |
 | [Refund policy](articles/05-refund-policy.md) | policy | true |
 | [Upgrading, downgrading and cancelling your plan](articles/06-change-or-cancel-plan.md) | plans | false |
 | [Password reset and login methods](articles/07-password-and-login-methods.md) | faq | false |
@@ -43,3 +62,4 @@ Sections use `##` headings. The chunker splits on these headings, so keep one to
 | [Slow or failed AI generations and service status](articles/18-slow-or-failed-generations.md) | troubleshooting | false |
 | [Supported languages, browsers and devices](articles/19-supported-languages-and-browsers.md) | faq | false |
 | [Contacting support, response times and complaints](articles/20-contacting-support.md) | policy | false |
+| [Billing problems and help from a person](articles/21-billing-problems.md) | policy | true |

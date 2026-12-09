@@ -1,7 +1,7 @@
 """Split Markdown help-center articles into retrieval chunks.
 
 Strategy (structure-aware):
-1. Parse YAML front matter (id, title, category, tags, sensitive).
+1. Parse YAML front matter (id, title, category, tags, sensitive; translations add lang and translation_of).
 2. Split the body on `##` headings: one section = one topic.
 3. Sections longer than `max_chars` are split on paragraph boundaries
    (tables and lists stay whole when possible), with a small overlap.
@@ -32,6 +32,8 @@ class Article:
     source_path: str
     body: str
     content_hash: str
+    lang: str = "en"
+    translation_of: str | None = None  # a translation carries the id of the English original
 
 
 @dataclass
@@ -43,7 +45,10 @@ class Chunk:
     embed_text: str = field(repr=False, default="")  # header + content, used for the embedding
 
 
-def load_article(path: Path) -> Article:
+TRANSLATIONS = {"pt": "pt"}  # language code -> sub-directory of the articles directory
+
+
+def load_article(path: Path, source_path: str | None = None) -> Article:
     raw = path.read_text(encoding="utf-8")
     m = FRONT_MATTER.match(raw)
     if not m:
@@ -59,15 +64,33 @@ def load_article(path: Path) -> Article:
         tags=[str(t) for t in meta.get("tags", [])],
         sensitive=bool(meta.get("sensitive", False)),
         last_reviewed=str(meta["last_reviewed"]) if meta.get("last_reviewed") else None,
-        source_path=path.name,
+        source_path=source_path or path.name,
         body=m.group(2).strip(),
         content_hash=hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        lang=str(meta.get("lang", "en")),
+        translation_of=str(meta["translation_of"]) if meta.get("translation_of") else None,
     )
 
 
 def load_articles(directory: str | Path) -> list[Article]:
-    paths = sorted(Path(directory).glob("*.md"))
-    articles = [load_article(p) for p in paths]
+    """The English articles in `directory` and the translations in its language sub-directories (`pt/`).
+
+    A translation must name an English original (translation_of), use the id `<original>-<lang>` and keep the
+    original's sensitive flag, so a translated sensitive topic still goes to a person."""
+    directory = Path(directory)
+    articles = [load_article(p) for p in sorted(directory.glob("*.md"))]
+    originals = {a.id: a for a in articles}
+    for lang, sub in TRANSLATIONS.items():
+        for p in sorted((directory / sub).glob("*.md")):
+            t = load_article(p, f"{sub}/{p.name}")
+            o = originals.get(t.translation_of or "")
+            if t.lang != lang or o is None:
+                raise ValueError(f"{sub}/{p.name}: needs lang: {lang} and translation_of an English article id")
+            if t.id != f"{o.id}-{lang}":
+                raise ValueError(f"{sub}/{p.name}: id must be {o.id}-{lang}")
+            if t.sensitive != o.sensitive:
+                raise ValueError(f"{sub}/{p.name}: sensitive must match {o.id}")
+            articles.append(t)
     ids = [a.id for a in articles]
     dupes = {i for i in ids if ids.count(i) > 1}
     if dupes:
@@ -75,14 +98,25 @@ def load_articles(directory: str | Path) -> list[Article]:
     return articles
 
 
-def _sections(body: str) -> list[tuple[str, str]]:
-    """Return (heading, text) pairs. Text before the first ## is 'Overview'."""
+def original_id(article_id: str) -> str:
+    """The English article a citation stands for: `plans-and-pricing-pt` -> `plans-and-pricing`."""
+    for lang in TRANSLATIONS:
+        if article_id.endswith(f"-{lang}"):
+            return article_id[: -len(lang) - 1]
+    return article_id
+
+
+OVERVIEW = {"en": "Overview", "pt": "Visão geral"}
+
+
+def _sections(body: str, lang: str = "en") -> list[tuple[str, str]]:
+    """Return (heading, text) pairs. Text before the first ## is 'Overview' (in the article's language)."""
     body = re.sub(r"^# .+\n", "", body, count=1).strip()  # drop the H1, the title is in the header
     parts = H2.split(body)
     sections = []
     intro = parts[0].strip()
     if intro:
-        sections.append(("Overview", intro))
+        sections.append((OVERVIEW.get(lang, "Overview"), intro))
     for heading, text in zip(parts[1::2], parts[2::2]):
         if text.strip():
             sections.append((heading.strip(), text.strip()))
@@ -110,7 +144,7 @@ def _split_long(text: str, max_chars: int, overlap_chars: int) -> list[str]:
 
 def chunk_article(article: Article, max_chars: int = 1200, overlap_chars: int = 200) -> list[Chunk]:
     chunks: list[Chunk] = []
-    for heading, text in _sections(article.body):
+    for heading, text in _sections(article.body, article.lang):
         for piece in _split_long(text, max_chars, overlap_chars):
             header = f"{article.title} > {heading}"
             chunks.append(

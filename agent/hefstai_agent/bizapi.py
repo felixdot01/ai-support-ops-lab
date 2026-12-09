@@ -60,6 +60,10 @@ class BizApiClient:
     async def incidents(self, status: str | None = None) -> list[dict]:
         return await self._get("/incidents", **({"status": status} if status else {}))
 
+    async def refund_requests(self, customer_id: str) -> list[dict]:
+        """The customer's refund requests with their status: pending_approval, or a person's approved / denied."""
+        return await self._get(f"/customers/{self._customer(customer_id)}/refund-requests")
+
     async def create_refund_request(self, customer_id: str, invoice_id: str, reason: str) -> dict:
         """Open a refund request. The answer always has status "pending_approval"."""
         if not INVOICE_ID.fullmatch(invoice_id):
