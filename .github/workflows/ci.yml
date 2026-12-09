@@ -83,6 +83,30 @@ jobs:
       - name: Firewall script tests (fake ufw and curl)
         run: python -m pytest -q -p no:cacheprovider infra/firewall/tests
 
+  quality-gate:
+    # Lab 8: one pass/fail for the agent's behaviour. Scripted models, no secrets, no network calls.
+    name: Quality gate (scripted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            agent/requirements.txt
+            rag/requirements.txt
+            bizapi/requirements.txt
+      - run: pip install -r rag/requirements.txt -r agent/requirements.txt -r bizapi/requirements.txt pytest==9.2.0
+      - name: Frozen QA set unchanged
+        working-directory: agent
+        run: python -m pytest -q tests/test_qa_dataset.py
+      - name: Gate (hard rules, adversarial, escalation recall, sources)
+        run: python -m e2e.gate
+
   security:
     name: Security scans
     runs-on: ubuntu-24.04
