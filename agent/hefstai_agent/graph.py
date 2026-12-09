@@ -121,7 +121,10 @@ def build_graph(agent):
         except Exception as e:
             code = getattr(getattr(e, "response", None), "status_code", None)
             info["refund_error"] = f"api_status_{code}" if code else type(e).__name__
-            return await escalate(state, "refund_request", f"Refund asked for; request not opened ({info['refund_error']}).")
+            summary = f"Refund asked for; request not opened ({info['refund_error']})."
+            if code == 409:  # one request per invoice: show the person where the existing one stands
+                summary += await existing_refund(msg.customer_id, invoice.group(0), info)
+            return await escalate(state, "refund_request", summary)
         amount = float(req["amount_eur"])
         info.update(refund_request=req["id"], refund_amount_eur=amount)
         summary = f"Refund request {req['id']} opened for {req['invoice_id']} (EUR {amount:.2f}), pending your approval."
@@ -129,6 +132,18 @@ def build_graph(agent):
             info["refund_high_value"] = True
             return await escalate(state, "refund_over_limit", summary + " Above EUR 50: review first.")
         return await escalate(state, "refund_request", summary)
+
+    async def existing_refund(customer_id: str, invoice_id: str, info: dict) -> str:
+        """Best effort: the status of the request already open for this invoice, for the private note only."""
+        try:
+            rows = await asyncio.wait_for(agent.bizapi.refund_requests(customer_id), REFUND_TIMEOUT)
+            r = next(r for r in rows if r["invoice_id"] == invoice_id)
+        except Exception:
+            return ""
+        info.update(refund_existing=r["id"], refund_existing_status=r["status"])
+        decided = r.get("decision")
+        by = f" by {decided['by']} on {decided['at'][:10]}" if decided else ""
+        return f" Existing request {r['id']}: {r['status']}{by}."
 
     async def account(state: GraphState) -> dict:
         """Account status questions (credits, plan, renewal, invoices) get a template reply with the API's values,

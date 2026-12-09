@@ -175,3 +175,35 @@ def test_bizapi_inbox_id_setting(monkeypatch, value, expected):
                     "CHATWOOT_WEBHOOK_SECRET": "s", "BIZAPI_INBOX_ID": value}.items():
         monkeypatch.setenv(name, v)
     assert load_settings().bizapi_inbox_id == expected
+
+
+class DecidedBiz(FakeBiz):
+    """409 on create; the existing request was already decided by a person (Lab 8)."""
+
+    def __init__(self, rows=None, fail=False):
+        super().__init__(status=409)
+        self.rows, self.fail = rows or [], fail
+
+    async def refund_requests(self, customer_id):
+        if self.fail:
+            raise RuntimeError("down")
+        return self.rows
+
+
+def test_second_request_shows_the_persons_decision_in_the_note_only(settings):
+    rows = [{"id": "ref_0003", "invoice_id": "inv_2001", "status": "approved",
+             "decision": {"by": "Felix", "note": "", "at": "2026-12-09T15:00:00+00:00"}}]
+    agent, chat = make(settings, DecidedBiz(rows))
+    d = run(agent, "did you refund inv_2001?")
+    assert d.reason == "refund_request"
+    assert "Existing request ref_0003: approved by Felix on 2026-12-09" in note(chat)
+    assert "approved" not in chat.sent[0][1]  # the customer hears it from the person, not from the bot
+
+
+def test_second_request_with_a_pending_one_and_a_failed_lookup(settings):
+    agent, chat = make(settings, DecidedBiz([{"id": "ref_0001", "invoice_id": "inv_2001", "status": "pending_approval"}]))
+    run(agent, "refund inv_2001 again")
+    assert "Existing request ref_0001: pending_approval." in note(chat)
+    agent, chat = make(settings, DecidedBiz(fail=True))
+    assert run(agent, "refund inv_2001 again").reason == "refund_request"
+    assert "api_status_409" in note(chat) and "Existing request" not in note(chat)
