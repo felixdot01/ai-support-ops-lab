@@ -16,8 +16,9 @@ Current design: [docs/architecture.md](docs/architecture.md). Decisions: [docs/d
 | `rag/` | Knowledge-base indexer and retrieval (fastembed, pgvector), hybrid search |
 | `bizapi/` | Simulated business API (Labs 4 and 6): account, plan, usage, invoices, refund requests that wait for a person, stored in SQLite |
 | `e2e/` | The 20 end-to-end conversations (`python -m pytest -q e2e`), the policy compliance report and the paid live run |
+| `incidents/` | Lab 7 incident simulator (real agent, fake Anthropic and Chatwoot over loopback), its tests and the `.http` collection |
 | `kb/articles/` | The 20 help-center articles (source of truth for answers) |
-| `infra/` | Sanitized copies of the server's Chatwoot and Caddy config; backup scripts; the read-only `lab-ops` gate |
+| `infra/` | Sanitized copies of the server's Chatwoot and Caddy config; backup scripts; the Cloudflare-only firewall script; the read-only `lab-ops` gate |
 | `docs/` | Lab write-ups, runbook, architecture, decisions (ADRs) |
 
 ## Commands
@@ -31,8 +32,9 @@ pip install -r rag/requirements.txt -r agent/requirements.txt -r bizapi/requirem
 (cd rag && python -m pytest -q)       # DB tests skip unless KB_TEST_DATABASE_URL is set
 (cd bizapi && python -m pytest -q)    # simulated business API
 python -m pytest -q e2e               # 20 end-to-end conversations, scripted Claude, free
-python -m pytest -q -p no:cacheprovider infra/ops/tests   # read-only ops gate
-ruff check agent rag infra bizapi e2e
+python -m pytest -q -p no:cacheprovider infra/ops/tests infra/firewall/tests   # ops gate, firewall script
+python -m pytest -q -p no:cacheprovider incidents/tests   # Lab 7 incidents, free, about 25 s
+ruff check agent rag infra bizapi e2e incidents
 ```
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same tests (with a throwaway pgvector database), ruff, bandit, pip-audit, gitleaks and the Docker builds on every pull request. A change is not done until CI is green.
