@@ -38,7 +38,8 @@ flowchart LR
 | Postgres 16 + pgvector | Chatwoot compose project | 127.0.0.1:5432 | | [Decision 002](decisions/002-local-embeddings.md) |
 | Redis | Chatwoot compose project | 127.0.0.1:6379 | | [Lab 1](lab-01-infrastructure.md) |
 | RAG indexer | `rag/`, run with `docker compose run` | | `hefstai_kb` | [Lab 2 RAG](lab-02-knowledge-base-rag.md) |
-| Support agent | `agent/`, hardened container, host network | 127.0.0.1:8100 | `hefstai_kb`, Chatwoot API, Anthropic API, Langfuse Cloud | [Lab 2 agent](lab-02-agent.md), [Lab 3](lab-03-triage.md), [Lab 4](lab-04-rag-agent.md) |
+| Support agent | `agent/`, hardened container, host network | 127.0.0.1:8100 | `hefstai_kb`, Chatwoot API, Anthropic API, Langfuse Cloud, business API | [Lab 2 agent](lab-02-agent.md), [Lab 3](lab-03-triage.md), [Lab 4](lab-04-rag-agent.md), [Lab 6](lab-06-business-api.md) |
+| Business API (simulated) | `bizapi/`, hardened container, not deployed yet | 127.0.0.1:8200 | SQLite volume `bizapi_data` (refund requests) | [Lab 6](lab-06-business-api.md) |
 
 ## Trust boundaries
 
@@ -58,4 +59,4 @@ How code gets from a change to the server, and what an AI agent may do at each s
 
 ## Lab 4 flow
 
-Off by default in the code and switched on in the server's `agent/.env` since 7 December 2026. With `GRAPH_ENABLED=true` the agent replaces its linear decision with a LangGraph flow: guard, triage, gate, policy, hybrid retrieval, answer, a groundedness check by a second model, and a hand-off with a richer private note. A simulated business API (`bizapi/`, not deployed) supplies account facts and opens refund requests that always wait for a person. Traces go to Langfuse Cloud with ids, enums, tokens, cost and timings only. Since Lab 5, a reported account compromise is handed off on its text alone ([Decision 007](decisions/007-lab5-security-rule-and-check.md)), and the widget requires a signed identity before a contact gets an identifier. Details, the graph diagram and the escalation matrix: [Lab 4](lab-04-rag-agent.md); models and flags: [Decision 006](decisions/006-lab4-models-and-flags.md).
+Off by default in the code and switched on in the server's `agent/.env` since 7 December 2026. With `GRAPH_ENABLED=true` the agent replaces its linear decision with a LangGraph flow: guard, triage, gate, policy, hybrid retrieval, answer, a groundedness check by a second model, and a hand-off with a richer private note. A simulated business API (`bizapi/`, not deployed) supplies account facts and opens refund requests that always wait for a person. Traces go to Langfuse Cloud with ids, enums, tokens, cost and timings only. Since Lab 5, a reported account compromise is handed off on its text alone ([Decision 007](decisions/007-lab5-security-rule-and-check.md)), and the widget requires a signed identity before a contact gets an identifier. [Lab 6](lab-06-business-api.md) packages the business API, gives account data only to contacts Chatwoot verified in the widget inbox, and answers account questions by template. Details, the graph diagram and the escalation matrix: [Lab 4](lab-04-rag-agent.md); models and flags: [Decision 006](decisions/006-lab4-models-and-flags.md).
