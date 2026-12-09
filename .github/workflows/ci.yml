@@ -78,6 +78,8 @@ jobs:
         run: python -m pytest -q -rs
       - name: Operations gate tests (lab-ops, lab-ops-gate)
         run: python -m pytest -q -p no:cacheprovider infra/ops/tests
+      - name: Firewall script tests (fake ufw and curl)
+        run: python -m pytest -q -p no:cacheprovider infra/firewall/tests
 
   security:
     name: Security scans
