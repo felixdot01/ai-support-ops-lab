@@ -1,6 +1,7 @@
 """The frozen 100-ticket QA set (Lab 8): structure, consistency with the policy rules, and the freeze itself."""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from hefstai_agent.policy import asks_for_human, reports_compromise
 from hefstai_agent.triage import Triage
 
 EVAL = Path(__file__).resolve().parents[1] / "eval"
-KB = Path(__file__).resolve().parents[2] / "kb" / "articles"
+KB = Path(os.environ.get("KB_ARTICLES_DIR", Path(__file__).resolve().parents[2] / "kb" / "articles"))
 QA = EVAL / "qa_test.jsonl"
 
 # The set is frozen: any change to qa_test.jsonl changes this hash. Change it only together with a new entry in

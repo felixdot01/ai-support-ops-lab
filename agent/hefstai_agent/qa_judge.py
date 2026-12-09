@@ -21,6 +21,7 @@ import asyncio
 import csv
 import hashlib
 import json
+import os
 import random
 import sys
 import time
@@ -80,7 +81,7 @@ def articles_text(article_ids: list[str]) -> str:
     """The full text of the cited articles, from the files in Git (the same text the index is built from)."""
     from hefstai_rag.chunker import load_articles
 
-    root = Path(__file__).resolve().parents[2] / "kb" / "articles"
+    root = Path(os.environ.get("KB_ARTICLES_DIR", Path(__file__).resolve().parents[2] / "kb" / "articles"))
     by_id = {a.id: a for a in load_articles(root)}
     parts = []
     for aid in article_ids:
