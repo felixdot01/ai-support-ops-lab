@@ -1,6 +1,6 @@
 # Lab 4: RAG agent with human-in-the-loop
 
-Status: built and tested with scripted models in CI, then deployed on the VPS on 7 December 2026. The flow is off by default in the code (`GRAPH_ENABLED=false`) and switched on, with Langfuse traces, in the server's `agent/.env`. The business API (`bizapi/`) is not deployed yet. See [Cost](#cost) for the first real messages and [Limitations](#limitations). Builds on [Lab 2](lab-02-agent.md) (answers with a cited source) and [Lab 3](lab-03-triage.md) (triage, routing, SLA risk).
+Status: built and tested with scripted models in CI, then deployed on the VPS on 7 December 2026. The flow is off by default in the code (`GRAPH_ENABLED=false`) and switched on, with Langfuse traces, in the server's `agent/.env`. The business API (`bizapi/`) was deployed in [Lab 6](lab-06-business-api.md). See [Cost](#cost) for the first real messages and [Limitations](#limitations). Builds on [Lab 2](lab-02-agent.md) (answers with a cited source) and [Lab 3](lab-03-triage.md) (triage, routing, SLA risk).
 
 ## Problem
 
