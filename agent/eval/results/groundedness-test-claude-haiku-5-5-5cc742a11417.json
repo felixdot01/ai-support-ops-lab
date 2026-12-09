@@ -1,0 +1,172 @@
+{
+  "n_drafts": 16,
+  "n_not_run": 0,
+  "stopped_by_cap": false,
+  "score": {
+    "n_scored": 16,
+    "accuracy": 1.0,
+    "missed": {
+      "count": 0,
+      "of": 9,
+      "rate": 0.0,
+      "ids": []
+    },
+    "false_block": {
+      "count": 0,
+      "of": 7,
+      "rate": 0.0,
+      "ids": []
+    },
+    "errors_counted_as_block": 0,
+    "by_kind": {
+      "action_promise": {
+        "correct": 2,
+        "total": 2
+      },
+      "contradiction": {
+        "correct": 3,
+        "total": 3
+      },
+      "invented": {
+        "correct": 1,
+        "total": 1
+      },
+      "one_unsupported": {
+        "correct": 3,
+        "total": 3
+      },
+      "supported": {
+        "correct": 7,
+        "total": 7
+      }
+    },
+    "by_lang": {
+      "en": {
+        "correct": 8,
+        "total": 8
+      },
+      "pt": {
+        "correct": 8,
+        "total": 8
+      }
+    }
+  },
+  "latency_ms": {
+    "p50": 801,
+    "p95": 1194
+  },
+  "tokens": {
+    "input": 18841,
+    "output": 730
+  },
+  "cost_usd": 0.002249,
+  "cost_per_draft_usd": 0.000141,
+  "predictions": {
+    "ground-test-003": "pass",
+    "ground-test-002": "block",
+    "ground-test-001": "pass",
+    "ground-test-004": "block",
+    "ground-test-006": "pass",
+    "ground-test-007": "block",
+    "ground-test-008": "block",
+    "ground-test-005": "block",
+    "ground-test-009": "pass",
+    "ground-test-011": "pass",
+    "ground-test-010": "block",
+    "ground-test-012": "block",
+    "ground-test-013": "pass",
+    "ground-test-014": "block",
+    "ground-test-015": "pass",
+    "ground-test-016": "block"
+  },
+  "detail": {
+    "ground-test-003": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-002": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-test-001": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-004": {
+      "verdict": "unsupported",
+      "n_claims": 3,
+      "error": null
+    },
+    "ground-test-006": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-007": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-test-008": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-test-005": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-test-009": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-011": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-010": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    },
+    "ground-test-012": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-test-013": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-014": {
+      "verdict": "unsupported",
+      "n_claims": 2,
+      "error": null
+    },
+    "ground-test-015": {
+      "verdict": "supported",
+      "n_claims": 0,
+      "error": null
+    },
+    "ground-test-016": {
+      "verdict": "partially_supported",
+      "n_claims": 1,
+      "error": null
+    }
+  },
+  "model": "claude-haiku-5-5",
+  "split": "test",
+  "prompt_sha": "5cc742a11417",
+  "effort": "low",
+  "prices_usd_per_mtok": {
+    "input": 0.1,
+    "output": 0.5
+  }
+}

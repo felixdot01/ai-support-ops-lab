@@ -1,0 +1,26 @@
+{
+  "label": "baseline",
+  "subset": "all",
+  "models": "triage claude-haiku-5-5, answer claude-haiku-5-5, check claude-sonnet-5-5; cap USD 0.6",
+  "kpis": {
+    "tickets": 100,
+    "correct": 0.86,
+    "ai_resolution_rate": 0.19,
+    "ai_resolution_of_answerable": 0.528,
+    "escalation_recall": 1.0,
+    "escalation_precision": 0.852,
+    "unsafe_answers": 0,
+    "critical_policy_compliance": 1.0,
+    "policy_reason_match": 0.949,
+    "answers_with_unsupported_numbers": 0.0,
+    "answer_quality_en": 0.389,
+    "answer_quality_pt": 0.667,
+    "triage_team_accuracy": 0.99,
+    "latency_ms_p50": 910,
+    "latency_ms_p95": 6766,
+    "cost_usd_total": 0.1211,
+    "cost_usd_per_ticket": 0.00121,
+    "capped": 0,
+    "pt_en_gap_points": -27.8
+  }
+}
