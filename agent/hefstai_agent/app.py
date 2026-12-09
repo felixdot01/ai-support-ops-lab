@@ -98,6 +98,7 @@ def build_app() -> FastAPI:
     from .bizapi import BizApiClient
     from .tracing import build_tracer
     from .groundedness import Verifier
+    from .retry import RetryPolicy
     from .triage import Triager
 
     import os
@@ -110,16 +111,17 @@ def build_app() -> FastAPI:
         )
     s = load_settings()
     tracer = build_tracer(s, os.environ)
+    retry = RetryPolicy(attempts=s.http_retry_attempts, base_seconds=s.http_retry_base_seconds)
     search = retrieve_hybrid if s.graph_enabled else retrieve  # the graph flow uses vector + keyword search
     warm_up(search, s.graph_enabled)
     agent = SupportAgent(
         s,
         search,
         Answerer(s.answer_model, s.max_tokens, s.effort),
-        ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
+        ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token, retry=retry),
         triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
         verifier=Verifier(s.verifier_model, s.verifier_max_tokens) if s.graph_enabled else None,
         tracer=tracer,
-        bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
+        bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key, retry=retry) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
     )
     return create_app(agent)

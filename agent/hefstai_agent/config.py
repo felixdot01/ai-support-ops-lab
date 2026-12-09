@@ -58,6 +58,9 @@ class Settings:
     signature_tolerance_seconds: int = 300
     max_body_bytes: int = 65536
     queue_size: int = 100
+    # Reliability (Lab 7)
+    http_retry_attempts: int = 3           # Chatwoot and business API calls, first try included
+    http_retry_base_seconds: float = 0.5   # backoff cap of the first retry; doubles, at most 4 s
 
 
 def _team_ids(env) -> dict[str, int]:
@@ -108,4 +111,6 @@ def load_settings() -> Settings:
         signature_tolerance_seconds=int(env("SIGNATURE_TOLERANCE_SECONDS", "300")),
         max_body_bytes=int(env("MAX_BODY_BYTES", "65536")),
         queue_size=int(env("QUEUE_SIZE", "100")),
+        http_retry_attempts=max(1, int(env("HTTP_RETRY_ATTEMPTS", "3"))),
+        http_retry_base_seconds=float(env("HTTP_RETRY_BASE_SECONDS", "0.5")),
     )
