@@ -1,6 +1,6 @@
 # Lab 7: Reliability
 
-Status: code, tests and documentation done; the server and Cloudflare steps are pending (they need the maintainer, one at a time, see [Deployment](#deployment)).
+Status: done and deployed on 9 December 2026 (see [Deployment](#deployment-9-december-2026)). The server and Cloudflare steps followed the [runbook](runbook.md#lab-7-reliability), one at a time with the maintainer. No paid call was made.
 
 ## Problem
 
@@ -77,9 +77,9 @@ Persisting the queue (for example in Redis or SQLite) would close the first two 
 | `cloudflare-ufw.sh` against real UFW 0.36 in a scratch container | dry run changes nothing; apply adds 15 IPv4 ranges, then deletes `80/tcp` and `443`; a second run changes nothing; a range dropped from the list is deleted; the rollback line restores access |
 | ruff, bandit, gitleaks, shellcheck | clean |
 
-## Deployment
+## Deployment (9 December 2026)
 
-Pending. Each step needs the maintainer and has its own rollback; the order matters. Full commands: [runbook, Lab 7](runbook.md#lab-7-reliability).
+Each step needed the maintainer and had its own rollback; the order matters. Full commands: [runbook, Lab 7](runbook.md#lab-7-reliability).
 
 1. Pull, rebuild and recreate the business API and the agent (new backup command, retries, fallback, drain). Rollback: the previous image tag.
 2. Run `backup.sh` and `restore-check.sh` on the new `bizapi-<ts>.sqlite3`.
@@ -90,12 +90,31 @@ Pending. Each step needs the maintainer and has its own rollback; the order matt
 7. `cloudflare-ufw.sh`, dry run, then `--apply`, with an SSH session kept open. Rollback: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`.
 8. Check from your computer that the site and the widget work, and that `curl -k --resolve support.hefstai.com:443:<VPS_IP> https://support.hefstai.com` fails.
 
+Results:
+
+| Step | Check | Result |
+|---|---|---|
+| 1. Deploy | `ingest --check`; agent and business API health; one widget question | index in sync (20 articles); both healthy; Pro plan answered with EUR 19 and the source "Plans and pricing". Rollback images tagged `lab6-rollback` |
+| 2. Backup | `backup.sh`, then `restore-check.sh` | business API file in the set (1 refund request, 16 KB); restore check passed and served the request |
+| 3. Certificates | `openssl` on the server | Origin CA certificate valid until 2041, key matches; client certificate valid until December 2028 |
+| 4. Authenticated Origin Pulls | Cloudflare panel | zone-level certificate active, zone-level pulls on |
+| 5. Caddyfile | `caddy validate`, reload; `curl` through Cloudflare; `curl --resolve ...:127.0.0.1` on the server | valid; HTTP 200; direct TLS without the client certificate refused (curl exit 56) |
+| 6. Full (strict) | `curl` through Cloudflare | HTTP 200 |
+| 7. Firewall | dry run, `--apply`, new SSH session, `ss -tlnp` | 15 IPv4 and 7 IPv6 ranges allowed on 80/443, open rules removed; SSH still works; only sshd and Caddy listen publicly |
+| 8. From outside | `curl --resolve support.hefstai.com:443:<VPS_IP>` from the maintainer's computer; widget | times out (curl exit 28); the widget answer arrived with its sources |
+| Reboot (after step 8, for a kernel update) | restart policies; `docker ps` after boot; `ufw status`; widget | all 7 containers came back by themselves (agent and business API healthy); the 22 Cloudflare rules and no open 80/443 rule; the widget answered correctly |
+
+Two differences from the plan:
+
+- The client certificate and its CA were made with `make-aop-cert.sh` **on the server**, not on the maintainer's computer, and both private keys were deleted (`shred`) right after the upload to Cloudflare, with the temporary copy on the computer. Nothing can sign a new client certificate now, which is fine: renewal makes a new CA and a new client certificate (see [runbook](runbook.md#renew-the-cloudflare-client-certificate)).
+- The server's Caddy compose file still uses the `caddy:2` tag, while [`infra/caddy/docker-compose.yaml`](../infra/caddy/docker-compose.yaml) pins a digest. Pinning on the server is left for a quiet moment, because it pulls a new image.
+
 ## Limitations
 
 - **The incidents are simulated.** The simulator uses the real agent code, but fake upstreams: a real Chatwoot may behave differently after a webhook failure (the documented behaviour, three tries then the human queue, was observed in Lab 2), and real Anthropic errors can carry details the stub does not.
 - **Lost messages on a crash.** See the restart table. A health check restarts the agent, but what was queued is gone.
 - **Cloudflare's IP list can change.** The firewall script must be run again when it does; a missing range means some Cloudflare data centres cannot reach the origin (errors 521 or 522 for some visitors). Authenticated Origin Pulls keeps the origin closed even if the list is too wide.
-- **Two certificates to renew.** The Origin CA certificate lasts 15 years; the client certificate 2 years (Cloudflare emails 30 and 14 days before). The CA key stays offline with the maintainer.
+- **Two certificates to renew.** The Origin CA certificate lasts 15 years; the client certificate 2 years (Cloudflare emails 30 and 14 days before). The CA key was deleted after the upload, so renewal means a new CA and a new client certificate.
 - **Retries can lengthen a hand-off.** Account answers and refund requests keep their 5 s overall limit, so retries there only help with quick failures (connection refused). The customer lookup for the hand-off note has no overall limit: if the business API hangs, each read can take 3 × 5 s before the note is written without it.
 - **No alerting.** Incidents show in the agent log and in Chatwoot, but nothing pages anyone. Lab 9 adds an SLA alert.
 - **The outdated-article check is manual.** It runs when someone runs it; it is not in a cron job or the deploy yet.

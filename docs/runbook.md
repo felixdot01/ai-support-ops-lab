@@ -330,11 +330,11 @@ bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/bizapi-<ts
 ### 3. Certificates (Cloudflare panel and your computer)
 
 1. Cloudflare, **SSL/TLS > Origin Server > Create Certificate**: let Cloudflare generate the key (RSA), hostnames `support.hefstai.com` (and `*.hefstai.com` if you like), 15 years. Copy the certificate into `origin.pem` and the private key into `origin.key` **on the server**, in `~/lab/caddy/certs` (`mkdir -m 700`, then `chmod 600 origin.key`). Paste them with an editor over SSH; never into a chat, a file in Git or a command line. Cloudflare shows the key only once.
-2. On your computer: `bash infra/caddy/make-aop-cert.sh ~/hefstai-aop`. Copy `aop-ca.pem` to `~/lab/caddy/certs/aop-ca.pem` on the server. Keep `aop-ca.key` offline (password manager or encrypted disk).
+2. On your computer: `bash infra/caddy/make-aop-cert.sh ~/hefstai-aop`. Copy `aop-ca.pem` to `~/lab/caddy/certs/aop-ca.pem` on the server. In the December 2026 deployment the script ran on the server instead, in a temporary folder outside `certs`; either way works if the private keys are deleted after step 4.
 
 ### 4. Authenticated Origin Pulls on (Cloudflare panel)
 
-**SSL/TLS > Origin Server > Authenticated Origin Pulls**: upload `aop-client.pem` and `aop-client.key` as a zone-level certificate, then turn zone-level Authenticated Origin Pulls on. Delete `aop-client.key` from your computer afterwards. This changes nothing yet: Caddy does not ask for a client certificate until step 5. Rollback: turn it off.
+**SSL/TLS > Origin Server > Authenticated Origin Pulls**: upload `aop-client.pem` and `aop-client.key` as a zone-level certificate, then turn zone-level Authenticated Origin Pulls on. Then delete both private keys and every temporary copy (`shred -u aop-client.key aop-ca.key`); nothing needs them again, because renewal makes a new pair. This changes nothing yet: Caddy does not ask for a client certificate until step 5. Rollback: turn it off.
 
 ### 5. New Caddyfile (still in Full mode)
 
@@ -362,7 +362,7 @@ Check the site and the widget in a browser, and send one widget message (the bot
 sudo ufw status numbered                                   # note the current rules
 sudo bash ~/lab/ai-support-ops-lab/infra/firewall/cloudflare-ufw.sh            # dry run
 sudo bash ~/lab/ai-support-ops-lab/infra/firewall/cloudflare-ufw.sh --apply
-sudo ss -tlnp | grep -v 127.0.0.1                          # only sshd and Caddy should listen publicly
+sudo ss -tlnp | grep -v -e 127.0.0.1 -e '\[::1\]'          # only sshd and Caddy (systemd-resolved on 127.0.0.53/54 is fine)
 ```
 
 The script refuses to run without an SSH rule and never touches it. Open a **new** SSH session to prove access still works before closing the old one. Rollback: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`. Run the script again when [Cloudflare's IP list](https://www.cloudflare.com/ips/) changes.
@@ -375,6 +375,17 @@ curl -sk -m 10 --resolve support.hefstai.com:443:<VPS_IP> https://support.hefsta
 ```
 
 The second command must time out (firewall) and, from a Cloudflare address, would be refused in the handshake (no client certificate). Then send one widget message and check the bot answers.
+
+### Renew the Cloudflare client certificate
+
+Cloudflare emails 30 and 14 days before the zone-level client certificate expires (December 2028). The CA key was deleted, so make a new pair:
+
+1. `bash infra/caddy/make-aop-cert.sh <new-folder>` (computer or server).
+2. On the server, add the new `aop-ca.pem` to `~/lab/caddy/certs/aop-ca.pem` **after** the old one (`cat new-ca.pem >> aop-ca.pem`), then reload Caddy. Both CAs are now trusted.
+3. Cloudflare, **Authenticated Origin Pulls**: upload the new zone-level certificate and remove the old one. Check the site and the widget.
+4. Remove the old CA from `aop-ca.pem`, reload Caddy, check again. Delete both new private keys.
+
+Rollback at any point: put the old `aop-ca.pem` back and reload; the old certificate works until it expires.
 
 ### Practise the incidents (local, free)
 
