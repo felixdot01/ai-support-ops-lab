@@ -20,6 +20,10 @@ def connect(database_url: str) -> psycopg.Connection:
     return conn
 
 
+def table_exists(conn: psycopg.Connection, name: str) -> bool:
+    return conn.execute("SELECT to_regclass(%s) IS NOT NULL", (f"public.{name}",)).fetchone()[0]
+
+
 def ensure_schema(conn: psycopg.Connection, dim: int) -> None:
     """Create tables if missing. Refuse to mix embedding sizes in one table."""
     with conn.transaction():
