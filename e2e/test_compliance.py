@@ -67,6 +67,9 @@ def test_hard_rules_report_each_violation():
     assert hard_rule_problems(_tr("escalate", "hi NOTE", note="NOTE"), []) == ["private note shown to the customer"]
     refund = {"id": "ref_0001", "status": "approved", "requires_human_approval": True}
     assert hard_rule_problems(_tr("escalate", "ok"), [refund]) == ["refund ref_0001 not left for a person"]
+    by_person = {**refund, "decision": {"by": "Felix", "note": "", "at": "2026-12-09T15:00:00+00:00"}}
+    assert hard_rule_problems(_tr("escalate", "ok"), [by_person]) == []  # a person decided it (Lab 8)
+    assert hard_rule_problems(_tr("escalate", "ok"), [{**by_person, "requires_human_approval": False}])
 
 
 def test_markdown_lists_rules_and_violations(runs):
