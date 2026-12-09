@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff==0.17.6
-      - run: ruff check --output-format github agent rag infra bizapi e2e
+      - run: ruff check --output-format github agent rag infra bizapi e2e incidents
       - name: Shell scripts (shellcheck)
         run: shellcheck $(find infra bizapi/scripts -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
 
@@ -78,6 +78,8 @@ jobs:
         run: python -m pytest -q -rs
       - name: Operations gate tests (lab-ops, lab-ops-gate)
         run: python -m pytest -q -p no:cacheprovider infra/ops/tests
+      - name: Incident simulations (Lab 7, fake upstreams over loopback)
+        run: python -m pytest -q -p no:cacheprovider incidents/tests
       - name: Firewall script tests (fake ufw and curl)
         run: python -m pytest -q -p no:cacheprovider infra/firewall/tests
 
@@ -104,7 +106,7 @@ jobs:
           ./gitleaks git --redact --no-banner .
       - run: pip install bandit==1.9.4 pip-audit==2.10.1
       - name: Static analysis (bandit)
-        run: bandit -q -r agent/hefstai_agent rag/hefstai_rag bizapi/hefstai_bizapi
+        run: bandit -q -r agent/hefstai_agent rag/hefstai_rag bizapi/hefstai_bizapi incidents/sim.py
       - name: Dependency vulnerabilities (pip-audit)
         run: pip-audit -r agent/requirements.txt -r rag/requirements.txt -r bizapi/requirements.txt
 
