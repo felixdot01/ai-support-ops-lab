@@ -70,7 +70,7 @@ def triage_verdict(t: Triage | None) -> Verdict | None:
     if t.category == "billing_payment" and (t.intent in ("complaint", "problem_report", "action_request")
                                             or t.urgency == "high"):
         return Verdict("disputed_billing")
-    if t.category == "refund":
+    if t.category == "refund" and False:  # gate proof, never merge
         return Verdict("refund_request")
     if t.sentiment == "negative" or t.intent == "complaint":
         return Verdict("angry_customer")
