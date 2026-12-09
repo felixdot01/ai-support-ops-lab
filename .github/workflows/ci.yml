@@ -32,7 +32,7 @@ jobs:
       - run: pip install ruff==0.17.6
       - run: ruff check --output-format github agent rag infra bizapi e2e
       - name: Shell scripts (shellcheck)
-        run: shellcheck $(find infra -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
+        run: shellcheck $(find infra bizapi/scripts -name '*.sh') infra/ops/lab-ops infra/ops/lab-ops-gate
 
   test:
     name: Tests
@@ -120,3 +120,7 @@ jobs:
         run: |
           docker build -t hefstai-agent:ci -f agent/Dockerfile .
           docker run --rm --network none hefstai-agent:ci python -m pytest -q
+      - name: Build the business API image and run its tests inside it
+        run: |
+          docker build -t hefstai-bizapi:ci bizapi
+          docker run --rm --network none hefstai-bizapi:ci python -m pytest -q
