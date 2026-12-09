@@ -1,7 +1,16 @@
 # Reverse proxy for the Chatwoot helpdesk.
-# Cloudflare (SSL mode Full) terminates public TLS; Caddy uses an internal certificate.
+# Cloudflare (SSL mode Full (strict), Lab 7) terminates public TLS and checks this origin's certificate, a
+# Cloudflare Origin CA certificate. The origin in turn accepts only TLS connections that present the zone's own
+# client certificate (zone-level Authenticated Origin Pulls), so a request that does not come through the
+# hefstai.com zone is refused during the handshake. Files in ./certs (not in Git): origin.pem, origin.key
+# (mode 600), aop-ca.pem. How to create and roll back: docs/runbook.md, "Origin lock-down".
 support.hefstai.com {
-    tls internal
+    tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key {
+        client_auth {
+            mode require_and_verify
+            trust_pool file /etc/caddy/certs/aop-ca.pem
+        }
+    }
     handle /widget-test.html {
         root * /srv
         file_server
