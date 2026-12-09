@@ -96,5 +96,6 @@ Pending. Each step needs the maintainer and has its own rollback; the order matt
 - **Lost messages on a crash.** See the restart table. A health check restarts the agent, but what was queued is gone.
 - **Cloudflare's IP list can change.** The firewall script must be run again when it does; a missing range means some Cloudflare data centres cannot reach the origin (errors 521 or 522 for some visitors). Authenticated Origin Pulls keeps the origin closed even if the list is too wide.
 - **Two certificates to renew.** The Origin CA certificate lasts 15 years; the client certificate 2 years (Cloudflare emails 30 and 14 days before). The CA key stays offline with the maintainer.
+- **Retries can lengthen a hand-off.** Account answers and refund requests keep their 5 s overall limit, so retries there only help with quick failures (connection refused). The customer lookup for the hand-off note has no overall limit: if the business API hangs, each read can take 3 × 5 s before the note is written without it.
 - **No alerting.** Incidents show in the agent log and in Chatwoot, but nothing pages anyone. Lab 9 adds an SLA alert.
 - **The outdated-article check is manual.** It runs when someone runs it; it is not in a cron job or the deploy yet.
