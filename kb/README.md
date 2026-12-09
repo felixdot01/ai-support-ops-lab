@@ -23,6 +23,20 @@ Until Lab 8 the whole billing article was sensitive, so even "do you accept PayP
 failed payments, unexpected charges and what only a person can do into [Billing problems](articles/21-billing-problems.md)
 (sensitive) and left payment methods, invoices and VAT, which the assistant may explain, in the billing article.
 
+## Portuguese translations
+
+`articles/pt/` holds Brazilian Portuguese translations of the 10 articles that Portuguese tickets need most (Lab 8).
+A translation adds two fields and keeps everything else of the original, including `sensitive`; the indexer refuses a
+translation that breaks these rules:
+
+```yaml
+id: plans-and-pricing-pt       # always <original id>-pt
+translation_of: plans-and-pricing
+lang: pt
+```
+
+A translation is indexed next to its original. A citation of `plans-and-pricing-pt` counts as `plans-and-pricing` in
+the evaluations. When an English article changes, update its translation in the same pull request.
 
 ## Articles
 

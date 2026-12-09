@@ -131,7 +131,7 @@ def test_check_reports_an_edited_article_until_ingest_runs(env, monkeypatch, cap
     run_ingest(monkeypatch)
     with pytest.raises(SystemExit) as ok:
         run_ingest(monkeypatch, "--check")
-    assert ok.value.code == 0 and "index in sync: 20 articles" in capsys.readouterr().out
+    assert ok.value.code == 0 and "index in sync: 31 articles" in capsys.readouterr().out
 
     p = articles_dir / "02-plans-and-pricing.md"
     p.write_text(p.read_text().replace("EUR 19 |", "EUR 21 |"))
