@@ -5,11 +5,12 @@ Design rules:
 - Customer data is only reachable by customer id; the agent passes the id of the conversation's customer.
 - There is deliberately NO route that approves, issues or cancels a refund. A request is created with
   status "pending_approval" and a human works it in the helpdesk.
+- Refund requests are stored in SQLite (BIZAPI_DB_PATH), so they survive a restart; without a path they live in
+  memory (tests).
 """
 from __future__ import annotations
 
 import hmac
-import itertools
 import os
 from datetime import datetime, timezone
 from typing import Annotated
@@ -18,6 +19,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from . import data
+from .store import AlreadyRequested, RefundStore
 
 REFUND_HUMAN_REVIEW_EUR = 50.0  # above this the agent assist flags the request as high value
 
@@ -27,15 +29,14 @@ class RefundRequestIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
-def create_app(api_key: str | None = None) -> FastAPI:
+def create_app(api_key: str | None = None, db_path: str | None = None) -> FastAPI:
     key = api_key or os.environ.get("BIZAPI_KEY", "")
     if len(key) < 16:
         raise SystemExit("BIZAPI_KEY must be set and at least 16 characters.")
 
     customers = data.seed_customers()
     invoices = data.seed_invoices()
-    refunds: dict[str, dict] = {}
-    counter = itertools.count(1)
+    refunds = RefundStore(db_path or os.environ.get("BIZAPI_DB_PATH") or ":memory:")
 
     def auth(x_api_key: Annotated[str | None, Header()] = None) -> None:
         if not x_api_key or not hmac.compare_digest(x_api_key.encode(), key.encode()):
@@ -89,20 +90,16 @@ def create_app(api_key: str | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="invoice not found for this customer")
         if inv["status"] != "paid":
             raise HTTPException(status_code=422, detail="only paid invoices can be refunded")
-        if any(r["invoice_id"] == inv["id"] for r in refunds.values()):
-            raise HTTPException(status_code=409, detail="a refund request already exists for this invoice")
-        rid = f"ref_{next(counter):04d}"
-        refunds[rid] = {
-            "id": rid, "customer_id": customer_id, "invoice_id": inv["id"], "amount_eur": inv["amount_eur"],
-            "reason": body.reason, "status": "pending_approval", "requires_human_approval": True,
-            "high_value": inv["amount_eur"] > REFUND_HUMAN_REVIEW_EUR,
-            "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        }
-        return refunds[rid]
+        try:
+            return refunds.create(customer_id, inv["id"], inv["amount_eur"], body.reason,
+                                  high_value=inv["amount_eur"] > REFUND_HUMAN_REVIEW_EUR,
+                                  created=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        except AlreadyRequested:
+            raise HTTPException(status_code=409, detail="a refund request already exists for this invoice") from None
 
     @app.get("/customers/{customer_id}/refund-requests")
     def list_refunds(customer_id: str) -> list[dict]:
         customer_or_404(customer_id)
-        return [r for r in refunds.values() if r["customer_id"] == customer_id]
+        return refunds.for_customer(customer_id)
 
     return app
