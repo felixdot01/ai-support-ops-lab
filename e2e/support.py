@@ -28,6 +28,7 @@ from hefstai_agent.triage import Triage, TriageOutcome  # noqa: E402
 
 BIZ_KEY = "e2e-only-key-for-in-process-api"
 TEAMS = {"billing": 11, "technical": 12, "account": 13}
+WIDGET_INBOX = 7  # the inbox that enforces identity validation (BIZAPI_INBOX_ID)
 ARTICLES = {a.id: a for a in load_articles(ROOT / "kb" / "articles")}
 
 
@@ -160,7 +161,9 @@ def settings() -> Settings:
 def webhook_event(text: str, message_id: int, customer_id: str | None) -> dict:
     """The shape of a Chatwoot message_created webhook, as parse_event expects it."""
     return {"event": "message_created", "id": message_id, "content": text, "message_type": "incoming",
-            "private": False, "conversation": {"id": 501, "status": "pending"},
+            "private": False,
+            "conversation": {"id": 501, "status": "pending", "inbox_id": WIDGET_INBOX,
+                             "meta": {"hmac_verified": bool(customer_id)}},
             "sender": {"identifier": customer_id} if customer_id else {}}
 
 
@@ -187,7 +190,7 @@ async def run_scenario(s: Scenario, models: dict | None = None, budget=None, ful
     for n, turn in enumerate(s.turns, start=1):
         before = len(chat.sent)
         chat.labels, chat.priority, chat.handoffs = [], None, 0
-        msg = parse_event(webhook_event(turn.text, 1000 + n, s.customer_id))
+        msg = parse_event(webhook_event(turn.text, 1000 + n, s.customer_id), WIDGET_INBOX)
         assert msg is not None, "the webhook payload must be accepted"
         decision = await agent.handle(msg)
         sent = chat.sent[before:]
