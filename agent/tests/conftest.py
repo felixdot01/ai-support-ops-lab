@@ -95,10 +95,14 @@ class FakeChatwoot:
 
     async def send_message(self, conversation_id, content, private=False):
         self.calls.append(("send", conversation_id, private))
+        if ("note" if private else "reply") in self.fail:
+            raise RuntimeError("send failed")
         self.sent.append((conversation_id, content, private))
 
     async def hand_off(self, conversation_id):
         self.calls.append(("hand_off", conversation_id))
+        if "hand_off" in self.fail:
+            raise RuntimeError("hand_off failed")
         self.handoffs.append(conversation_id)
 
 
