@@ -146,7 +146,7 @@ Cloudflare counts approximately: 25 sequential POSTs right after the rule was cr
 
 ## Limitations
 
-- One instance; the queue, duplicate filter, rate limits and spend counter live in memory and reset on restart.
+- One instance; the queue, duplicate filter, rate limits and spend counter live in memory and reset on restart. Lab 7 drains the queue on a normal stop and tests what is lost ([restart table](lab-07-reliability.md#restart-what-is-kept-and-what-is-lost)).
 - Each message is answered on its own, without the earlier turns of the conversation.
 - The spend cap is an estimate from token prices in `.env`; the Console limit is the hard stop.
 - Billing questions are always handed off, even harmless ones such as "Do you accept PayPal?".

@@ -18,21 +18,25 @@ def create_app(agent: SupportAgent) -> FastAPI:
     s = agent.s
     queue: asyncio.Queue = asyncio.Queue(maxsize=s.queue_size)
     seen = SeenKeys()
+    busy = [0]  # 1 while the worker handles a message
 
     async def worker() -> None:
         while True:
             msg = await queue.get()
+            busy[0] = 1
             try:
                 await agent.handle(msg)
             except Exception as e:
                 log.error(json.dumps({"worker_error": type(e).__name__, "conversation": msg.conversation_id}))
             finally:
+                busy[0] = 0
                 queue.task_done()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         task = asyncio.create_task(worker())
         yield
+        await drain(queue, lambda: queue.qsize() + busy[0], s.shutdown_drain_seconds)
         task.cancel()
         agent.tracer.shutdown()  # flush pending traces
 
@@ -76,6 +80,22 @@ def create_app(agent: SupportAgent) -> FastAPI:
     return app
 
 
+async def drain(queue: asyncio.Queue, pending_count, seconds: float) -> int:
+    """On shutdown (docker stop sends SIGTERM, then waits 10 s), let the worker finish the queued messages.
+
+    Chatwoot already got 202 for them and will not send them again, so a message still queued when the process
+    ends is lost: it is logged by count, and the conversation stays with the bot until the customer writes again.
+    Returns how many were left.
+    """
+    pending = pending_count()  # queued + the one in progress
+    if pending:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(queue.join(), seconds)
+    left = pending_count()
+    log.info(json.dumps({"shutdown": "drained" if not left else "timeout", "pending": pending, "left": left}))
+    return left
+
+
 def warm_up(search, graph_enabled: bool) -> None:
     """Load the embedding model and prove the search works before the first customer message. With the graph
     flow on, a database that has not been indexed since Lab 4 has no `tsv` column: say what to do, loudly."""
@@ -98,6 +118,7 @@ def build_app() -> FastAPI:
     from .bizapi import BizApiClient
     from .tracing import build_tracer
     from .groundedness import Verifier
+    from .retry import RetryPolicy
     from .triage import Triager
 
     import os
@@ -110,16 +131,17 @@ def build_app() -> FastAPI:
         )
     s = load_settings()
     tracer = build_tracer(s, os.environ)
+    retry = RetryPolicy(attempts=s.http_retry_attempts, base_seconds=s.http_retry_base_seconds)
     search = retrieve_hybrid if s.graph_enabled else retrieve  # the graph flow uses vector + keyword search
     warm_up(search, s.graph_enabled)
     agent = SupportAgent(
         s,
         search,
         Answerer(s.answer_model, s.max_tokens, s.effort),
-        ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token),
+        ChatwootClient(s.chatwoot_base_url, s.chatwoot_account_id, s.chatwoot_bot_token, retry=retry),
         triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
         verifier=Verifier(s.verifier_model, s.verifier_max_tokens) if s.graph_enabled else None,
         tracer=tracer,
-        bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
+        bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key, retry=retry) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
     )
     return create_app(agent)

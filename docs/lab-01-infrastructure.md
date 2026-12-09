@@ -94,7 +94,7 @@ A working, hardened, HTTPS helpdesk on my own domain for about EUR 11 to 12 per 
 
 ## Limitations
 
-- Cloudflare SSL mode is Full, not Full (Strict), because Caddy uses internal certificates
+- Cloudflare SSL mode is Full, not Full (Strict), because Caddy uses internal certificates. Lab 7 moves to Full (strict) with an Origin CA certificate and closes the origin to everything but the zone ([Decision 009](decisions/009-lab7-origin-lock-down.md))
 - Backups were local and manual in this lab; a script, a restore check and an offsite copy came later ([runbook](runbook.md#backup))
 - The Chatwoot image uses the unpinned `:latest` tag, so updates can change behavior. Images were pinned by digest later ([runbook](runbook.md#pinned-versions))
 - No monitoring or alerting yet

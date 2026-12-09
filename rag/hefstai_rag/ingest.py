@@ -3,6 +3,7 @@
     python -m hefstai_rag.ingest              # index new and changed articles
     python -m hefstai_rag.ingest --dry-run    # show the chunks, touch nothing
     python -m hefstai_rag.ingest --rebuild    # drop the tables and index everything again
+    python -m hefstai_rag.ingest --check      # exit 1 if the index is behind the articles; changes nothing
 
 Idempotent: an article is re-embedded only when its file, the embedding model
 or the chunk settings change. Articles removed from disk are removed from the index.
@@ -17,11 +18,56 @@ from .chunker import chunk_article, load_articles
 from .config import load_settings
 
 
+def settings_tag_for(model_name: str, max_chars: int, overlap_chars: int) -> str:
+    return f"{model_name}|{max_chars}|{overlap_chars}"
+
+
+def article_hash(article, settings_tag: str) -> str:
+    """The value stored in kb_articles.content_hash: the file and the settings that shaped its vectors."""
+    return hashlib.sha256(f"{article.content_hash}|{settings_tag}".encode()).hexdigest()
+
+
+def index_drift(articles, existing: dict[str, str], settings_tag: str) -> dict[str, list[str]]:
+    """Compare the articles on disk with what the index holds. An answer built from a stale index can quote an
+    old price or policy (Lab 7, incident "outdated article"). Returns article ids by kind; all empty = in sync."""
+    on_disk = {a.id: article_hash(a, settings_tag) for a in articles}
+    return {
+        "changed": sorted(i for i, h in on_disk.items() if i in existing and existing[i] != h),
+        "missing": sorted(i for i in on_disk if i not in existing),
+        "removed": sorted(set(existing) - set(on_disk)),
+    }
+
+
+def check(s) -> int:
+    """Report drift without loading the embedding model. Exit code 1 when the index is behind."""
+    from . import db
+    from .embedder import DEFAULT_MODEL
+
+    model = s.embedding_model if s.embedding_model and s.embedding_model != "DEFAULT" else DEFAULT_MODEL
+    tag = settings_tag_for(model, s.chunk_max_chars, s.chunk_overlap_chars)
+    conn = db.connect(s.database_url)
+    try:
+        existing = db.indexed_hashes(conn) if db.table_exists(conn, "kb_articles") else {}
+    finally:
+        conn.close()
+    drift = index_drift(load_articles(s.articles_dir), existing, tag)
+    stale = [f"{kind}: {', '.join(ids)}" for kind, ids in drift.items() if ids]
+    if stale:
+        print("index is behind the articles. " + "; ".join(stale) + ". Run: hefstai_rag.ingest")
+        return 1
+    print(f"index in sync: {len(existing)} articles")
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="print chunks; no model, no database")
     parser.add_argument("--rebuild", action="store_true", help="drop and recreate the tables first")
+    parser.add_argument("--check", action="store_true", help="exit 1 if the index is behind the articles")
     args = parser.parse_args()
+
+    if args.check:
+        raise SystemExit(check(load_settings()))
 
     if args.dry_run:
         import os
@@ -54,12 +100,12 @@ def main() -> None:
         print("tables dropped")
     db.ensure_schema(conn, embedder.dim)
 
-    settings_tag = f"{embedder.model_name}|{s.chunk_max_chars}|{s.chunk_overlap_chars}"
+    settings_tag = settings_tag_for(embedder.model_name, s.chunk_max_chars, s.chunk_overlap_chars)
     existing = db.indexed_hashes(conn)
     added = updated = unchanged = 0
     t0 = time.time()
     for a in articles:
-        h = hashlib.sha256(f"{a.content_hash}|{settings_tag}".encode()).hexdigest()
+        h = article_hash(a, settings_tag)
         if existing.get(a.id) == h:
             unchanged += 1
             continue

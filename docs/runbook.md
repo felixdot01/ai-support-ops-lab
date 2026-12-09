@@ -30,7 +30,7 @@ Caddy is in its own directory, with the same commands.
 
 ## Backup
 
-Every 2 days, by hand (or from cron, below). The script dumps `chatwoot_production` and `hefstai_kb` (pg_dump custom format), archives Chatwoot's uploaded files, checks each dump with `pg_restore --list`, writes SHA-256 checksums and keeps the newest 7 sets (about two weeks). Details at the top of [`backup.sh`](../infra/backup/backup.sh).
+Every 2 days, by hand (or from cron, below). The script dumps `chatwoot_production` and `hefstai_kb` (pg_dump custom format), archives Chatwoot's uploaded files, copies the business API's SQLite file (refund requests, since Lab 7) from the running container with SQLite's online backup API, checks each dump with `pg_restore --list` and the SQLite copy with `PRAGMA integrity_check`, writes SHA-256 checksums and keeps the newest 7 sets (about two weeks). If the business API is not running, that file is skipped with a message. Details at the top of [`backup.sh`](../infra/backup/backup.sh).
 
 ```bash
 cd ~/lab/ai-support-ops-lab && git pull
@@ -38,7 +38,7 @@ bash infra/backup/backup.sh
 ls -lh ~/backups
 ```
 
-Settings, all optional: `KEEP=7`, `BACKUP_DIR=~/backups`, `CHATWOOT_DIR=~/lab/chatwoot`, `STORAGE_VOLUME=chatwoot_storage_data` (check the name with `docker volume ls | grep storage`).
+Settings, all optional: `KEEP=7`, `BACKUP_DIR=~/backups`, `CHATWOOT_DIR=~/lab/chatwoot`, `STORAGE_VOLUME=chatwoot_storage_data` (check the name with `docker volume ls | grep storage`), `BIZAPI_DIR=~/lab/ai-support-ops-lab/bizapi`.
 
 `.env` files are not in the backup: keep the secrets in your password manager. Never commit backups.
 
@@ -71,7 +71,10 @@ Restores one dump into a scratch database, counts tables and rows, then drops it
 ```bash
 bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/hefstai_kb-<timestamp>.dump
 bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/chatwoot_production-<timestamp>.dump
+bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/bizapi-<timestamp>.sqlite3
 ```
+
+The business API check copies the file to a private temporary folder, starts the API on it in a throwaway container (`hefstai-bizapi:local`, no network, read-only root) and reads every refund request back through the API. It prints counts only; the reasons are customer text.
 
 ### Real restore (replaces live data)
 
@@ -86,6 +89,17 @@ docker compose start rails sidekiq
 ```
 
 `hefstai_kb` can be rebuilt from Git instead (it only holds the indexed articles): `create-kb-database.sh` and `ingest`, as in [Knowledge base and RAG](#knowledge-base-and-rag-lab-2). To restore the dump instead, stop the agent (`cd ~/lab/ai-support-ops-lab/agent && docker compose stop`), recreate the database with `createdb -U postgres -O kb_app hefstai_kb` and `psql -U postgres -d hefstai_kb -c "CREATE EXTENSION vector"` (only a superuser can create it), then run `pg_restore -U postgres --no-owner --role=kb_app -d hefstai_kb` with the dump on stdin, so the tables belong to `kb_app` again, and start the agent. Uploaded files: `docker run --rm -v chatwoot_storage_data:/data -i --entrypoint tar pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f -C /data -xzf - < ~/backups/chatwoot-storage-<timestamp>.tar.gz` with Rails and Sidekiq stopped.
+
+Business API (refund requests), from `~/lab/ai-support-ops-lab/bizapi`: check the copy first (above), then stop the service, copy the file into the volume and start it again. The volume name is `bizapi_bizapi_data` (check with `docker volume ls | grep bizapi`):
+
+```bash
+docker compose stop bizapi
+docker run --rm --network none -v bizapi_bizapi_data:/data -v ~/backups:/backups:ro --entrypoint sh \
+  hefstai-bizapi:local -c 'rm -f /data/bizapi.sqlite3-wal /data/bizapi.sqlite3-shm && cp /backups/bizapi-<timestamp>.sqlite3 /data/bizapi.sqlite3'
+docker compose start bizapi
+```
+
+The `-wal` and `-shm` files belong to the replaced database and must go with it. The command runs as the image's user (uid 1000), which owns the volume; `~/backups` must be readable by that uid, or copy the one file to a readable place first.
 
 ## Update
 
@@ -124,7 +138,10 @@ sudo reboot   # if a kernel update requires it
 |---|---|
 | Container ignores `.env` values | `docker compose config` and look for hardcoded values (do not share the output) |
 | Postgres restarting | `docker compose logs postgres`, check the password setting |
-| Site returns a Cloudflare error | Caddy running? `docker ps`; SSL mode Full; A record proxied |
+| Site returns a Cloudflare error | Caddy running? `docker ps`; SSL mode Full (strict) since Lab 7; A record proxied |
+| Cloudflare error 526 (invalid SSL certificate) | Full (strict) and the origin does not serve the Origin CA certificate: `ls ~/lab/caddy/certs`, `docker compose logs caddy`. Quick relief: SSL mode back to Full |
+| Cloudflare error 525 (SSL handshake failed) or 520 | Caddy requires the client certificate but Authenticated Origin Pulls is off or has another certificate: check the toggle in Cloudflare, or remove the `client_auth` block and reload |
+| Cloudflare error 521 or 522 for some visitors | UFW is missing some Cloudflare ranges: `sudo bash infra/firewall/cloudflare-ufw.sh` (dry run shows the difference), then `--apply` |
 | Locked out of SSH | Use the provider's console; do not re-enable password login |
 
 ## Knowledge base and RAG (Lab 2)
@@ -139,7 +156,13 @@ docker compose run --rm rag hefstai_rag.search "your question"
 docker compose run --rm --entrypoint python rag -m pytest -q
 ```
 
-After editing an article: pull the change, then run `ingest`. Only changed articles are embedded again.
+After editing an article: pull the change, then run `ingest`. Only changed articles are embedded again. Then confirm nothing is left behind (fast: no model is loaded, exit code 1 when the index is behind):
+
+```bash
+docker compose run --rm rag hefstai_rag.ingest --check
+```
+
+Run `--check` after every pull that touches `kb/articles` and before any evaluation. An index behind the articles gives confident answers with old facts and no error ([post-mortem](postmortems/2026-12-outdated-article-simulated.md)).
 
 Check the index from the Chatwoot directory (`~/lab/chatwoot`):
 
@@ -211,6 +234,9 @@ The same steps rotate `CHATWOOT_BOT_TOKEN` (reset it on the bot in Chatwoot) and
 | `daily_budget_reached` | Expected after `DAILY_BUDGET_USD`; resets at 00:00 UTC |
 | Replies never arrive, logs show `chatwoot_error` | Chatwoot forces HTTPS: `CHATWOOT_BASE_URL` must be the loopback URL (`http://127.0.0.1:3000`), where the agent adds `X-Forwarded-Proto: https` |
 | Conversations move to *open* with a Chatwoot note that the bot failed, and no bot reply | The webhook failed (agent down, error response or Cloudflare 429) and Chatwoot handed the conversation to the team; check `docker compose ps`, the agent logs and the Cloudflare security events |
+| Log has `"fallback": "reply_failed"` | The reply could not be posted to Chatwoot (after retries); the agent added a note and handed off. `chatwoot_errors` lists each failed step. If every step failed, Chatwoot is down or the bot token is wrong: check `docker compose ps` in `~/lab/chatwoot` and the token ([post-mortem](postmortems/2026-12-reply-not-delivered.md)) |
+| Lines with `"http_retry"` | A Chatwoot or business API call failed once and was retried (the line has the call and the status). Harmless alone; many in a row mean the service is struggling |
+| After a restart, a log line `{"shutdown": "timeout", "left": N}` | N queued messages were not finished in `SHUTDOWN_DRAIN_SECONDS`; those customers got no reply. Look them up in Chatwoot (pending conversations) and answer them |
 | Hand-off message in the wrong language | Language comes from the customer's text; very short messages ("ok") default to English |
 
 ## Lab 4 flow: turn on and off
@@ -278,6 +304,81 @@ validation above; each one needs the maintainer.
 Roll back: empty `BIZAPI_BASE_URL` in `agent/.env` and recreate the agent (account questions go back to the help
 center), then `docker compose down` in `bizapi/`. The `bizapi_data` volume keeps the refund requests; delete it
 only on purpose. Rotate the key with `bash scripts/new-key.sh` and recreate both containers.
+
+## Lab 7: reliability
+
+What changed and why: [Lab 7](lab-07-reliability.md). Every step below needs the maintainer, one at a time, in this order. Keep an SSH session open for the whole section, and the Hostinger browser console at hand in case the firewall step goes wrong.
+
+### 1. Deploy the code
+
+```bash
+cd ~/lab/ai-support-ops-lab && git pull
+docker tag hefstai-agent:local hefstai-agent:lab6-rollback && docker tag hefstai-bizapi:local hefstai-bizapi:lab6-rollback
+cd bizapi && docker compose build && docker compose run --rm bizapi python -m pytest -q && docker compose up -d
+cd ../agent && docker compose build && docker compose up -d && docker compose ps
+```
+
+Rollback: retag the `lab6-rollback` images as `:local` and `docker compose up -d` in each folder. The new agent settings (`HTTP_RETRY_ATTEMPTS`, `HTTP_RETRY_BASE_SECONDS`, `SHUTDOWN_DRAIN_SECONDS`) have defaults, so `agent/.env` needs no change.
+
+### 2. Backup with the business API
+
+```bash
+bash ~/lab/ai-support-ops-lab/infra/backup/backup.sh       # now also writes bizapi-<ts>.sqlite3
+bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/bizapi-<ts>.sqlite3
+```
+
+### 3. Certificates (Cloudflare panel and your computer)
+
+1. Cloudflare, **SSL/TLS > Origin Server > Create Certificate**: let Cloudflare generate the key (RSA), hostnames `support.hefstai.com` (and `*.hefstai.com` if you like), 15 years. Copy the certificate into `origin.pem` and the private key into `origin.key` **on the server**, in `~/lab/caddy/certs` (`mkdir -m 700`, then `chmod 600 origin.key`). Paste them with an editor over SSH; never into a chat, a file in Git or a command line. Cloudflare shows the key only once.
+2. On your computer: `bash infra/caddy/make-aop-cert.sh ~/hefstai-aop`. Copy `aop-ca.pem` to `~/lab/caddy/certs/aop-ca.pem` on the server. Keep `aop-ca.key` offline (password manager or encrypted disk).
+
+### 4. Authenticated Origin Pulls on (Cloudflare panel)
+
+**SSL/TLS > Origin Server > Authenticated Origin Pulls**: upload `aop-client.pem` and `aop-client.key` as a zone-level certificate, then turn zone-level Authenticated Origin Pulls on. Delete `aop-client.key` from your computer afterwards. This changes nothing yet: Caddy does not ask for a client certificate until step 5. Rollback: turn it off.
+
+### 5. New Caddyfile (still in Full mode)
+
+```bash
+cd ~/lab/caddy && cp Caddyfile Caddyfile.bak-lab6
+```
+
+Edit `Caddyfile`: replace `tls internal` with the `tls ... { client_auth { ... } }` block from [`infra/caddy/Caddyfile`](../infra/caddy/Caddyfile). Keep the webhook route from Lab 2. Add `- ./certs:/etc/caddy/certs:ro` to the volumes in `docker-compose.yaml` ([reference](../infra/caddy/docker-compose.yaml)). Then:
+
+```bash
+docker compose up -d                       # recreates Caddy with the certs mount (a few seconds)
+docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Check the site and the widget in a browser, and send one widget message (the bot must answer). Rollback: `cat Caddyfile.bak-lab6 > Caddyfile` (`cat >` keeps the mounted file) and reload.
+
+### 6. Full (strict) (Cloudflare panel)
+
+**SSL/TLS > Overview**: Full (strict). Check the site and the widget again. Rollback: Full.
+
+### 7. Firewall: 80 and 443 only from Cloudflare
+
+```bash
+sudo ufw status numbered                                   # note the current rules
+sudo bash ~/lab/ai-support-ops-lab/infra/firewall/cloudflare-ufw.sh            # dry run
+sudo bash ~/lab/ai-support-ops-lab/infra/firewall/cloudflare-ufw.sh --apply
+sudo ss -tlnp | grep -v 127.0.0.1                          # only sshd and Caddy should listen publicly
+```
+
+The script refuses to run without an SSH rule and never touches it. Open a **new** SSH session to prove access still works before closing the old one. Rollback: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`. Run the script again when [Cloudflare's IP list](https://www.cloudflare.com/ips/) changes.
+
+### 8. Check from your computer
+
+```bash
+curl -sI https://support.hefstai.com | head -1                                       # 200 or 302, through Cloudflare
+curl -sk -m 10 --resolve support.hefstai.com:443:<VPS_IP> https://support.hefstai.com; echo "exit $?"   # must fail
+```
+
+The second command must time out (firewall) and, from a Cloudflare address, would be refused in the handshake (no client certificate). Then send one widget message and check the bot answers.
+
+### Practise the incidents (local, free)
+
+From the repository root on your computer: `python -m incidents.sim`, then the requests in [`incidents/lab-07.http`](../incidents/lab-07.http). Symptom, diagnosis and fix of each: [Lab 7](lab-07-reliability.md#the-five-incidents).
 
 ## Read-only access for AI agents (lab-ops)
 

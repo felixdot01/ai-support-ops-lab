@@ -1,15 +1,15 @@
 # Architecture
 
-Current design of the lab after Lab 5. The agent runs the Lab 4 flow described at the end. Each lab doc has the detail; this page is the one place that shows how the parts fit.
+Current design of the lab after Lab 6, with the Lab 7 origin lock-down marked * (applied once its server steps are done). The agent runs the Lab 4 flow described at the end. Each lab doc has the detail; this page is the one place that shows how the parts fit.
 
 ## Runtime
 
 ```mermaid
 flowchart LR
-    C[Customer<br/>website widget] -->|HTTPS| CF[Cloudflare<br/>proxy, SSL Full,<br/>webhook rules]
+    C[Customer<br/>website widget] -->|HTTPS| CF[Cloudflare<br/>proxy, SSL Full strict*,<br/>webhook rules]
     H[Human agent] -->|HTTPS| CF
-    CF --> CD[Caddy 2<br/>tls internal]
-    subgraph VPS[Hostinger KVM 2, Ubuntu 24.04, Docker, UFW 22/80/443]
+    CF --> CD[Caddy 2<br/>Origin CA cert,<br/>zone client cert*]
+    subgraph VPS[Hostinger KVM 2, Ubuntu 24.04, Docker, UFW 22, 80/443 from Cloudflare only*]
         CD -->|127.0.0.1:3000| CW[Chatwoot<br/>Rails + Sidekiq]
         CD -->|POST /hooks/chatwoot<br/>127.0.0.1:8100| AG[Support agent<br/>FastAPI]
         CW --- RD[(Redis)]

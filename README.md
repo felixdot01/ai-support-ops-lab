@@ -82,10 +82,14 @@ flowchart LR
 - [x] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; tested with scripted models and deployed on 7 December 2026. The simulated business API was connected in Lab 6
 - [x] **Lab 5: Evaluation with the real models** ([docs](docs/lab-05-evaluation.md)): the 20 conversations with Haiku and Sonnet, 40 labelled drafts for the fact-checker, policy compliance per rule, one fix measured before and after; USD 0.17 in total
 - [x] **Lab 6: Business API connected to the agent** ([docs](docs/lab-06-business-api.md)): API in its own hardened container with refund requests in SQLite, account data only for contacts verified in the widget inbox, account questions answered by template ([Decision 008](docs/decisions/008-lab6-account-answers-by-template.md)); deployed on 9 December 2026 and tested from the widget
-- [ ] Later labs: quality assurance
-- [ ] Portfolio packaging
+- [ ] **Lab 7: Reliability** ([docs](docs/lab-07-reliability.md)): business API SQLite in the backup with a tested restore; retries with backoff and a fallback to a person when a reply cannot be delivered; queue drained on restart and the in-memory limits tested; five incidents reproduced locally with a [`.http` collection](incidents/lab-07.http); two blameless [post-mortems](docs/postmortems/); Full (strict), the zone's client certificate and a Cloudflare-only firewall ([Decision 009](docs/decisions/009-lab7-origin-lock-down.md)). Code and tests done; server and Cloudflare steps pending
+- [ ] Lab 8: AI quality assurance (frozen 100-ticket test set, KPI baseline, calibrated judge, Haiku vs Sonnet as checker, two measured improvements, adversarial cases, CI gate)
+- [ ] Lab 9: Support operations and analytics (events without customer text, SLA alerts, dashboard, Voice of Customer, real cost)
+- [ ] Lab 10: Portfolio (case study, video, release v1.0.0)
 
-Backups: a [script](infra/backup/backup.sh) run every 2 days, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
+Backups: a [script](infra/backup/backup.sh) run every 2 days, covering both databases, Chatwoot's files and, since Lab 7, the business API's SQLite file, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
+
+Labs 7 to 10 follow the plan approved on 9 December 2026 (Proposal and Roadmap v2); this list mirrors it.
 
 ## Lab 2 results
 
@@ -140,6 +144,8 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Lab 4: RAG agent with human-in-the-loop](docs/lab-04-rag-agent.md)
 - [Lab 5: Evaluation with the real models](docs/lab-05-evaluation.md)
 - [Lab 6: Business API connected to the agent](docs/lab-06-business-api.md)
+- [Lab 7: Reliability](docs/lab-07-reliability.md)
+- Post-mortems: [reply not delivered](docs/postmortems/2026-12-reply-not-delivered.md) (real, Lab 2), [outdated article](docs/postmortems/2026-12-outdated-article-simulated.md) (simulated, Lab 7)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
 - [Decision 002: Local embeddings and pgvector](docs/decisions/002-local-embeddings.md)
@@ -149,6 +155,7 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Decision 006: Lab 4 models and flags](docs/decisions/006-lab4-models-and-flags.md)
 - [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
 - [Decision 008: Account answers by template, verified contacts only](docs/decisions/008-lab6-account-answers-by-template.md)
+- [Decision 009: Origin lock-down: Full (strict), zone client certificate, Cloudflare-only firewall](docs/decisions/009-lab7-origin-lock-down.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security

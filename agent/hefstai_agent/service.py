@@ -163,22 +163,44 @@ class SupportAgent:
                     "reason": "internal_error", "decide_error": type(e).__name__}
             decision = Decision("escalate", "internal_error", HANDOFF_MESSAGE.get(lang, HANDOFF_MESSAGE["en"]))
             note = handoff_note("internal_error", "", msg.text.strip(), [])
-        try:
-            await self.chatwoot.send_message(msg.conversation_id, decision.reply)
-            if decision.action == "escalate":
-                await self.chatwoot.send_message(msg.conversation_id, note, private=True)
-            sla_risk = await self.triage_and_route(msg, decision, info)
-            if info.get("refund_high_value"):
-                await self.flag_high_value_refund(msg.conversation_id, info)
-            if decision.action == "escalate" or sla_risk:
-                # an answered conversation at SLA risk also goes to people, who see it labelled and prioritised
-                info["sla_handoff"] = decision.action != "escalate"
-                await self.chatwoot.hand_off(msg.conversation_id)
-        except Exception as e:  # network or API error: log without content and move on
-            info["chatwoot_error"] = type(e).__name__
+        await self.deliver(msg, decision, note, info)
         info.update(action=decision.action, ms=int(1000 * (time.monotonic() - started)))
         log.info(json.dumps(info))  # ids, decision and usage only; no message text
         return decision
+
+    async def deliver(self, msg: IncomingMessage, decision: Decision, note: str, info: dict) -> None:
+        """Send the reply, the note, the routing and the hand-off. Never raises.
+
+        Each step is isolated, so a failed note or label never stops the hand-off. If the reply itself could not
+        be sent (after the client's retries), the conversation goes to people anyway, with a note that says so:
+        the fallback for a customer who would otherwise wait for a bot that never answers.
+        """
+        errors: list[str] = []
+
+        async def attempt(name: str, call) -> bool:
+            try:
+                await call
+                return True
+            except Exception as e:  # network or API error: record the type only, never content
+                errors.append(f"{name}:{type(e).__name__}")
+                return False
+
+        reply_sent = await attempt("reply", self.chatwoot.send_message(msg.conversation_id, decision.reply))
+        if not reply_sent:
+            info["fallback"] = "reply_failed"
+            note = REPLY_FAILED_NOTE + ("\n\n" + note if decision.action == "escalate" else "")
+        if decision.action == "escalate" or not reply_sent:
+            await attempt("note", self.chatwoot.send_message(msg.conversation_id, note, private=True))
+        sla_risk = await self.triage_and_route(msg, decision, info)  # never raises
+        if info.get("refund_high_value"):
+            await self.flag_high_value_refund(msg.conversation_id, info)
+        if decision.action == "escalate" or sla_risk or not reply_sent:
+            # an answered conversation at SLA risk also goes to people, who see it labelled and prioritised
+            info["sla_handoff"] = decision.action != "escalate" and reply_sent
+            await attempt("handoff", self.chatwoot.hand_off(msg.conversation_id))
+        if errors:
+            info["chatwoot_error"] = errors[0].split(":", 1)[1]  # same field as before Lab 7: the first error type
+            info["chatwoot_errors"] = errors
 
     async def triage_and_route(self, msg: IncomingMessage, decision: Decision, info: dict) -> bool:
         """Classify the message and apply labels, priority, team and note. Never raises: a failure here
@@ -246,6 +268,8 @@ class SupportAgent:
         return outcome
 
 
+REPLY_FAILED_NOTE = ("Bot fallback: the bot's reply could not be delivered, so the customer has not been answered. "
+                     "Please reply to the customer.")
 SKIP_TRIAGE_REASONS = {"no_text", "rate_limited", "daily_budget_reached"}
 
 

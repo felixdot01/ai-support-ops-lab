@@ -118,3 +118,23 @@ def test_hybrid_search_finds_exact_terms_and_keeps_cosine(env, monkeypatch):
     # hostile text never breaks the query
     assert db.hybrid_search(conn, "'; DROP TABLE kb_chunks; -- & | ! :*", emb.embed_query("x"), k=3) is not None
     assert conn.execute("SELECT count(*) FROM kb_chunks").fetchone()[0] > 60
+
+
+def test_check_reports_an_edited_article_until_ingest_runs(env, monkeypatch, capsys):
+    """Lab 7, incident "outdated article": the index is behind the file until ingest runs again."""
+    articles_dir, _ = env
+    monkeypatch.setenv("EMBEDDING_MODEL", FakeEmbedder().model_name)
+    with pytest.raises(SystemExit) as empty:
+        run_ingest(monkeypatch, "--check")
+    assert empty.value.code == 1 and "missing" in capsys.readouterr().out
+
+    run_ingest(monkeypatch)
+    with pytest.raises(SystemExit) as ok:
+        run_ingest(monkeypatch, "--check")
+    assert ok.value.code == 0 and "index in sync: 20 articles" in capsys.readouterr().out
+
+    p = articles_dir / "02-plans-and-pricing.md"
+    p.write_text(p.read_text().replace("EUR 19 |", "EUR 21 |"))
+    with pytest.raises(SystemExit) as stale:
+        run_ingest(monkeypatch, "--check")
+    assert stale.value.code == 1 and "changed: plans-and-pricing" in capsys.readouterr().out

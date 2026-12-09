@@ -1,0 +1,201 @@
+# Lab 7 incident collection. Free and local: start the simulator first, from the repository root:
+#
+#   python -m incidents.sim
+#
+# Then run the requests one by one with the VS Code REST Client extension or httpyac (named requests and
+# {{name.response.body.*}} are their syntax). With curl, copy the method, URL and body.
+# Each incident: 1) set the fault, 2) send a customer message as Chatwoot would, 3) read what happened.
+# Symptom, diagnosis and fix for each one: docs/lab-07-reliability.md
+
+@base = http://127.0.0.1:8300
+@question = How much does the Pro plan cost?
+
+### 0. Baseline: no fault, the bot answers from the help center
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{}
+
+###
+# @name baseline
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{baseline.response.body.conversation}}
+
+
+### 1. Incident 401: the model API key is wrong or was revoked
+# Expect: agent_log reason "model_api_status_401", one model call (never retried), hand-off message and note
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"anthropic": "401"}
+
+###
+# @name i401
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{i401.response.body.conversation}}
+
+
+### 2. Incident 429: the model API rate-limits every call
+# Expect: reason "model_rate_limited", 3 model calls (first + 2 SDK retries, honouring Retry-After), hand-off
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"anthropic": "429"}
+
+###
+# @name i429
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{i429.response.body.conversation}}
+
+### 2b. A single 429 is absorbed by the backoff: the customer gets the answer, about 1 s later
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"anthropic": "429_once"}
+
+###
+# @name i429once
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{i429once.response.body.conversation}}
+
+
+### 3. Incident timeout: the model answers after the client timeout (2 s here, 30 s in production)
+# Expect: reason "model_api_connection" after about 7 s (3 tries plus backoff), hand-off
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"anthropic": "timeout"}
+
+###
+# @name itimeout
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{itimeout.response.body.conversation}}?wait=20
+
+
+### 4. Incident broken webhook: the secret was rotated in Chatwoot but not in agent/.env
+# Expect: webhook_status 401, no agent_log line, Chatwoot opens the conversation for people, no bot reply
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"webhook": "secret_rotated"}
+
+###
+# @name iwebhook
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{iwebhook.response.body.conversation}}
+
+
+### 5. Incident outdated article: the price changed in the article, the index was not rebuilt
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{}
+
+### 5a. A team member changes the Pro price from EUR 19 to EUR 21 (in the simulator's copy of the articles)
+POST {{base}}/lab/kb/edit
+Content-Type: application/json
+
+{"old": "EUR 19 |", "new": "EUR 21 |"}
+
+###
+# @name istale
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+### Expect: the customer is told EUR 19, the old price
+GET {{base}}/lab/conversation/{{istale.response.body.conversation}}
+
+### 5b. Diagnose: the same check as `hefstai_rag.ingest --check` reports plans-and-pricing as changed
+GET {{base}}/lab/kb/check
+
+### 5c. Fix: rebuild the index (`hefstai_rag.ingest` on the server)
+POST {{base}}/lab/kb/reindex
+
+###
+# @name ifixed
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+### Expect: EUR 21
+GET {{base}}/lab/conversation/{{ifixed.response.body.conversation}}
+
+### 5d. Put the price back
+POST {{base}}/lab/kb/edit
+Content-Type: application/json
+
+{"old": "EUR 21 |", "new": "EUR 19 |"}
+
+###
+POST {{base}}/lab/kb/reindex
+
+
+### Extra A. Chatwoot answers 503 once on the hand-off: the agent's retry hides it
+# Expect: toggle_status 503 then 200, one http_retry line, no chatwoot_error
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"chatwoot": "503_once"}
+
+###
+# @name iblip
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "I want to talk to a person"}
+
+###
+GET {{base}}/lab/conversation/{{iblip.response.body.conversation}}
+
+### Extra B. Chatwoot is down: the reply is not delivered and is never sent twice
+# Expect: fallback "reply_failed", chatwoot_errors for reply, note and hand-off; the hand-off is tried 3 times
+POST {{base}}/lab/fault
+Content-Type: application/json
+
+{"chatwoot": "down"}
+
+###
+# @name idown
+POST {{base}}/lab/send
+Content-Type: application/json
+
+{"text": "{{question}}"}
+
+###
+GET {{base}}/lab/conversation/{{idown.response.body.conversation}}
+
+### Clear faults and history
+POST {{base}}/lab/reset
