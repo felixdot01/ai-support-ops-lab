@@ -116,6 +116,7 @@ account template for the verified customer only.
 | End-to-end, adversarial, multi-turn, refund cycle, gate | 84 passed |
 | Quality gate on the current code | passed: 60 conversations, 67 turns, every KPI at its threshold |
 | Gate with the refund rule removed (simulated in a test) | fails |
+| Gate proof in CI: [PR 32](https://github.com/felixdot01/ai-support-ops-lab/pull/32) turned the refund rule off | blocked: Quality gate, Tests and Docker builds failed; closed without merge |
 | ruff, bandit, pip-audit, gitleaks | clean |
 
 ## How to run
