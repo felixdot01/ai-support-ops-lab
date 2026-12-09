@@ -6,6 +6,7 @@ KB_TEST_DATABASE_URL points to a throwaway database.
 import hashlib
 import os
 import re
+import shutil
 import sys
 
 import numpy as np
@@ -37,8 +38,7 @@ class FakeEmbedder:
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     src = os.path.join(os.path.dirname(__file__), "..", "..", "kb", "articles")
-    for name in sorted(os.listdir(src)):
-        (tmp_path / name).write_text(open(os.path.join(src, name), encoding="utf-8").read(), encoding="utf-8")
+    shutil.copytree(src, tmp_path, dirs_exist_ok=True)
     monkeypatch.setenv("KB_DATABASE_URL", URL)
     monkeypatch.setenv("KB_ARTICLES_DIR", str(tmp_path))
     monkeypatch.setattr("hefstai_rag.embedder.get_embedder", lambda *a, **k: FakeEmbedder())
