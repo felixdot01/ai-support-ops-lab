@@ -18,21 +18,25 @@ def create_app(agent: SupportAgent) -> FastAPI:
     s = agent.s
     queue: asyncio.Queue = asyncio.Queue(maxsize=s.queue_size)
     seen = SeenKeys()
+    busy = [0]  # 1 while the worker handles a message
 
     async def worker() -> None:
         while True:
             msg = await queue.get()
+            busy[0] = 1
             try:
                 await agent.handle(msg)
             except Exception as e:
                 log.error(json.dumps({"worker_error": type(e).__name__, "conversation": msg.conversation_id}))
             finally:
+                busy[0] = 0
                 queue.task_done()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         task = asyncio.create_task(worker())
         yield
+        await drain(queue, lambda: queue.qsize() + busy[0], s.shutdown_drain_seconds)
         task.cancel()
         agent.tracer.shutdown()  # flush pending traces
 
@@ -74,6 +78,22 @@ def create_app(agent: SupportAgent) -> FastAPI:
         return {"status": "ok", "queued": queue.qsize()}
 
     return app
+
+
+async def drain(queue: asyncio.Queue, pending_count, seconds: float) -> int:
+    """On shutdown (docker stop sends SIGTERM, then waits 10 s), let the worker finish the queued messages.
+
+    Chatwoot already got 202 for them and will not send them again, so a message still queued when the process
+    ends is lost: it is logged by count, and the conversation stays with the bot until the customer writes again.
+    Returns how many were left.
+    """
+    pending = pending_count()  # queued + the one in progress
+    if pending:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(queue.join(), seconds)
+    left = pending_count()
+    log.info(json.dumps({"shutdown": "drained" if not left else "timeout", "pending": pending, "left": left}))
+    return left
 
 
 def warm_up(search, graph_enabled: bool) -> None:

@@ -61,6 +61,7 @@ class Settings:
     # Reliability (Lab 7)
     http_retry_attempts: int = 3           # Chatwoot and business API calls, first try included
     http_retry_base_seconds: float = 0.5   # backoff cap of the first retry; doubles, at most 4 s
+    shutdown_drain_seconds: float = 8.0    # on docker stop, time to finish queued messages (Docker waits 10 s)
 
 
 def _team_ids(env) -> dict[str, int]:
@@ -113,4 +114,5 @@ def load_settings() -> Settings:
         queue_size=int(env("QUEUE_SIZE", "100")),
         http_retry_attempts=max(1, int(env("HTTP_RETRY_ATTEMPTS", "3"))),
         http_retry_base_seconds=float(env("HTTP_RETRY_BASE_SECONDS", "0.5")),
+        shutdown_drain_seconds=float(env("SHUTDOWN_DRAIN_SECONDS", "8")),
     )
