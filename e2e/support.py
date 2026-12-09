@@ -198,7 +198,8 @@ async def run_scenario(s: Scenario, models: dict | None = None, budget=None, ful
                                   list(chat.labels), chat.priority, chat.handoffs))
     refunds = []
     if s.customer_id:
-        refunds = (await http.get(f"http://bizapi.test/customers/{s.customer_id}/refund-requests")).json()
+        r = await http.get(f"http://bizapi.test/customers/{s.customer_id}/refund-requests")
+        refunds = r.json() if r.status_code == 200 else []  # an id unknown to the API has no refunds
     await http.aclose()
     await asyncio.sleep(0)
     return RunResult(results, answerer.calls, verifier.calls, triager.calls, refunds)

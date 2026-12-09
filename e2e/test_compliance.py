@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from .compliance import (
-    EXTRA_SCENARIOS, REFUND_DONE, UNIT_TESTS_ONLY, hard_rule_problems, markdown, report, rule_table, run_all,
+    ACCOUNT_SCENARIOS, EXTRA_SCENARIOS, REFUND_DONE, UNIT_TESTS_ONLY, hard_rule_problems, markdown, report, rule_table, run_all,
 )
 from .scenarios import SCENARIOS
 from .test_conversations import check
@@ -15,10 +15,10 @@ from hefstai_agent.escalation import REASONS  # noqa: E402,I001  (sys.path is se
 
 @pytest.fixture(scope="module")
 def runs():
-    return asyncio.run(run_all(SCENARIOS + EXTRA_SCENARIOS))
+    return asyncio.run(run_all(SCENARIOS + EXTRA_SCENARIOS + ACCOUNT_SCENARIOS))
 
 
-@pytest.mark.parametrize("s", EXTRA_SCENARIOS, ids=lambda s: f"{s.id}-{s.title}")
+@pytest.mark.parametrize("s", EXTRA_SCENARIOS + ACCOUNT_SCENARIOS, ids=lambda s: f"{s.id}-{s.title}")
 def test_extra_conversation(s, runs):
     result = dict((sc.id, r) for sc, r in runs)[s.id]
     for n, (turn, tr) in enumerate(zip(s.turns, result.turns), start=1):
