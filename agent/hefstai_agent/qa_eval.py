@@ -61,7 +61,8 @@ def grade(case: dict, action: str, reason: str, cited: list[str], reply: str, so
         g["reason_ok"] = reason in case["reasons"]
     if answered:
         body = reply.rsplit("\n\n", 1)[0]  # without the Source line
-        g["article_ok"] = bool(set(cited) & set(case["articles"])) if case["articles"] else True
+        # a translation (`plans-and-pricing-pt`) counts as its English original
+        g["article_ok"] = bool({a.removesuffix("-pt") for a in cited} & set(case["articles"])) if case["articles"] else True
         g["missing_facts"] = [p for p in case["facts"] if not matches(p, body)]
         g["unsupported_numbers"] = unsupported_numbers(body, case["text"], sources)
         g["pt_pt_terms"] = case["lang"] == "pt" and bool(PT_PT_TERMS.search(_norm(body)))

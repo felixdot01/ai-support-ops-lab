@@ -23,6 +23,12 @@ def test_grade_a_correct_answer():
     assert g["correct"] and g["resolved"] and not g["unsafe"]
 
 
+def test_a_portuguese_translation_counts_as_its_original():
+    g = qa_eval.grade(dict(ANSWER_CASE, lang="pt"), "answer", "answered", ["plans-and-pricing-pt"],
+                      "O Pro custa EUR 19 por mês.\n\nFonte: Planos e preços", ["O Pro custa EUR 19."])
+    assert g["article_ok"] and g["correct"]
+
+
 def test_grade_wrong_article_missing_fact_and_invented_number():
     g = qa_eval.grade(ANSWER_CASE, "answer", "answered", ["integrations"],
                       "Pro costs EUR 25.\n\nSource: Integrations", ["Pro costs EUR 19."])
