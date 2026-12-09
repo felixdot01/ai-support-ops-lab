@@ -102,6 +102,7 @@ Results:
 | 6. Full (strict) | `curl` through Cloudflare | HTTP 200 |
 | 7. Firewall | dry run, `--apply`, new SSH session, `ss -tlnp` | 15 IPv4 and 7 IPv6 ranges allowed on 80/443, open rules removed; SSH still works; only sshd and Caddy listen publicly |
 | 8. From outside | `curl --resolve support.hefstai.com:443:<VPS_IP>` from the maintainer's computer; widget | times out (curl exit 28); the widget answer arrived with its sources |
+| Reboot (after step 8, for a kernel update) | restart policies; `docker ps` after boot; `ufw status`; widget | all 7 containers came back by themselves (agent and business API healthy); the 22 Cloudflare rules and no open 80/443 rule; the widget answered correctly |
 
 Two differences from the plan:
 
