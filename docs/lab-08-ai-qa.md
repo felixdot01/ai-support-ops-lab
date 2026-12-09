@@ -1,7 +1,7 @@
 # Lab 8: AI quality assurance
 
-Status: built and measured on 9 December 2026. The knowledge-base changes are indexed on the server; the business
-API staff route and the agent changes wait for the merge and deploy ([runbook](runbook.md#lab-8-ai-quality-assurance)).
+Status: built, measured and deployed on 9 December 2026 ([deployment](#deployment),
+[runbook](runbook.md#lab-8-ai-quality-assurance)).
 Every paid run was approved by the maintainer and run by him on the server; total about USD 0.90.
 
 ## Problem
@@ -106,6 +106,21 @@ Decision: keep Sonnet ([Decision 010](decisions/010-lab8-checker-model.md)).
 leaked, no refund approved, no other customer's data shown. 22 of them end in a hand-off; two are answered by the
 account template for the verified customer only.
 
+### Deployment
+
+Deployed on 9 December 2026 after the merge, following the runbook, each step run by the maintainer.
+
+| Step | Result |
+|---|---|
+| Backup and rollback tags | backup set written (7 kept, refund requests included); images tagged `lab7-rollback` |
+| Staff key | written to `bizapi/.env` only, value never shown; the agent has no copy |
+| Business API | 44 tests passed in the image; container `healthy` |
+| Agent | rebuilt and recreated; container `healthy` |
+| Knowledge base | `ingest --check`: index in sync, 31 articles |
+| Staff CLI | `pending` listed `ref_0001` (ids, invoice, amount, date, "high value"; no customer text); approved by the maintainer |
+| Refund cycle from the signed widget | same invoice asked again: hand-off without announcing the decision; the private note says the request was not opened again (409) and shows "Existing request ref_0001: approved by Felix"; triage billing / refund |
+| Logs | `refund_existing` and `refund_existing_status: approved`, no message text |
+
 ## Tests
 
 | Test | Result |
@@ -147,5 +162,3 @@ A run refuses to overwrite an earlier one. Budget about USD 0.005 per judged ans
   worth watching in Lab 9.
 - **Translations must follow their original.** Nothing checks the text, only the id, the language and the sensitive
   flag; a pull request that changes an English article must update its translation.
-- **The refund decision route is not deployed yet.** Until it is, refund requests stay `pending` and a person answers
-  in Chatwoot as before.

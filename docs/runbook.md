@@ -403,7 +403,7 @@ already uses them. After the merge, pull `main` in `~/lab/ai-support-ops-lab` an
 the index is in sync (31 articles). To go back to the 20 English articles, check out the previous commit and run
 `hefstai_rag.ingest` again: removed articles are deleted from the index.
 
-### Refund decisions (after the merge)
+### Refund decisions (deployed on 9 December 2026)
 
 1. Backup first (`bash infra/backup/backup.sh`) and tag the images (`lab7-rollback`).
 2. `cd ~/lab/ai-support-ops-lab/bizapi && bash scripts/new-staff-key.sh` (writes `BIZAPI_STAFF_KEY` to `bizapi/.env`
