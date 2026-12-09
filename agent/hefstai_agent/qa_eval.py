@@ -16,8 +16,8 @@ Checks are rules, so the score is cheap and repeatable (agent/eval/LABELING.md, 
 - answers: a labelled article is cited, every fact pattern is present, no number is missing from the sources
 
 The result file (agent/eval/runs/<label>.jsonl) keeps ids, decisions, usage and latency, plus the text of each
-answer the bot would have sent: the tickets are synthetic and the answers are needed for the judge and the
-maintainer's grades. Ticket texts are not copied (they are in qa_test.jsonl).
+answer the bot sent and of each draft a check stopped: the tickets are synthetic and the texts are needed for the
+judge and the maintainer's grades. Ticket texts are not copied (they are in qa_test.jsonl).
 """
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 from .evaluate import PT_PT_TERMS, _norm, matches, unsupported_numbers
+from .policy import guess_language
 from .service import IncomingMessage, SupportAgent
 from .triage_eval import percentile
 
@@ -118,8 +119,12 @@ async def run_eval(cases: list[dict], agent: SupportAgent, keep_hits: list, labe
         capped = agent.budget.exhausted()
         msg = IncomingMessage(800000 + n, 800000 + n, case["text"])
         started = time.monotonic()
-        decision, _note, info = await agent.decide_graph(msg)
+        # the same graph call as SupportAgent.decide_graph, keeping the state for the draft a check stopped
+        state = await agent.graph.ainvoke({"msg": msg, "text": msg.text.strip(), "lang": guess_language(msg.text),
+                                           "info": {"conversation": msg.conversation_id, "message": msg.message_id}})
+        decision, info = state["decision"], state["info"]
         ms = int(1000 * (time.monotonic() - started))
+        draft = state.get("answer")
         tri = agent.triaged.pop(msg.message_id, None)
         g = grade(case, decision.action, decision.reason, decision.cited, decision.reply,
                   [h.content for h in keep_hits])
@@ -131,6 +136,8 @@ async def run_eval(cases: list[dict], agent: SupportAgent, keep_hits: list, labe
             "top_similarity": info.get("top_similarity"), "groundedness": info.get("groundedness"),
             "ms": ms, "cost_usd": round(cost, 6), "capped": capped,
             "reply": decision.reply if decision.action == "answer" else "",
+            # a draft the bot wrote but did not send (fact check, sensitive article): judged, never shown to anyone
+            "draft": draft.answer if draft is not None and decision.action != "answer" else "",
         })
         r = rows[-1]
         flags = [k for k in ("unsafe",) if r[k]] + [k for k in ("reason_ok", "article_ok") if r.get(k) is False]

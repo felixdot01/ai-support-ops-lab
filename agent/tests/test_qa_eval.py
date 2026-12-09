@@ -67,7 +67,7 @@ def test_run_eval_and_kpis_with_fake_models(settings):
     rows += asyncio.run(qa_eval.run_eval([POLICY_CASE], agent, keep, "test"))
     assert [(r["action"], r["reason"], r["correct"]) for r in rows] == [
         ("answer", "answered", True), ("escalate", "refund_request", True)]
-    assert rows[0]["reply"].startswith("The Pro plan") and rows[1]["reply"] == ""
+    assert rows[0]["reply"].startswith("The Pro plan") and rows[1]["reply"] == "" and rows[0]["draft"] == ""
     assert "text" not in rows[0]  # ticket texts stay in qa_test.jsonl
     k = qa_eval.kpis(rows)
     assert k["ai_resolution_rate"] == 0.5 and k["ai_resolution_of_answerable"] == 1.0
@@ -90,3 +90,11 @@ def test_frozen_set_loads_and_subsets_split_it():
     en = [c for c in cases if qa_eval.SUBSETS["en"](c)]
     assert len(cases) == 100 and len(pt) + len(en) == 100
     assert 0 < len([c for c in cases if qa_eval.SUBSETS["billing"](c)]) < 100
+
+
+def test_a_draft_stopped_by_the_check_is_kept_for_the_judge(settings):
+    agent, keep = _agent(settings, triage_result(), answer(answer="Pro is free."), [PRICING])
+    agent.verifier = FakeVerifier(verdict="unsupported", claims=["Pro is free"])
+    agent.graph = __import__("hefstai_agent.graph", fromlist=["build_graph"]).build_graph(agent)
+    rows = asyncio.run(qa_eval.run_eval([ANSWER_CASE], agent, keep, "test"))
+    assert rows[0]["reason"] == "not_verified" and rows[0]["reply"] == "" and rows[0]["draft"] == "Pro is free."
