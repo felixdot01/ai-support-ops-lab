@@ -256,11 +256,12 @@ accounts only for contacts that Chatwoot verified in one inbox. Do these steps i
 validation above; each one needs the maintainer.
 
 1. Backup first (`bash infra/backup/backup.sh`) and tag the current agent image:
-   `docker tag hefstai-agent:local hefstai-agent:lab5-rollback`.
-2. Check that this Chatwoot version sends the verified flag. With a conversation started from the signed test page,
-   print only the flag (no message text):
-   `docker compose exec -T rails bundle exec rails runner 'c = Conversation.last; puts Conversations::EventDataPresenter.new(c).push_data.dig(:meta, :hmac_verified)'`.
-   It must print `true`. From the public page without a hash it must print `false` or nothing. If it never prints
+   `docker tag hefstai-agent:local hefstai-agent:lab5-rollback` (done on 9 December 2026).
+2. Check that this Chatwoot version sends the verified flag. Send a message from the signed test page, then print
+   only the flag of that contact's latest conversation (no message text). The widget keeps the contact's history, so
+   the message may land in an older conversation: look it up by the identifier, not with `Conversation.last`.
+   `docker compose exec -T rails bundle exec rails runner 'c = Conversation.joins(:contact).where(contacts: {identifier: "cus_001"}).order(last_activity_at: :desc).first; puts c.display_id; puts Conversations::EventDataPresenter.new(c).push_data.dig(:meta, :hmac_verified).inspect'`.
+   It must print `true`. An anonymous conversation (public page, no hash) prints `false`. If it never prints
    `true`, stop: the agent would never give account data (it fails closed), and the lab doc needs a new plan.
 3. Create the shared key, written to `bizapi/.env` and `agent/.env` without showing it:
    `cd ~/lab/ai-support-ops-lab/bizapi && cp .env.example .env && chmod 600 .env && bash scripts/new-key.sh`.
@@ -268,7 +269,8 @@ validation above; each one needs the maintainer.
    Check `docker compose ps` shows `healthy`.
 5. In `agent/.env`: `BIZAPI_BASE_URL=http://127.0.0.1:8200` and `BIZAPI_INBOX_ID=<id of the website inbox>` (the
    number in the inbox's settings URL). Rebuild and recreate the agent (`cd ../agent && docker compose build && docker compose up -d`).
-6. Test from the widget, each in a fresh private window: signed page as `cus_001` asks "Quantos créditos me restam?"
+6. Test from the widget, each in a fresh private window. The bot ignores a conversation a person owns, so first
+   resolve the contact's earlier test conversation in Chatwoot. Then: signed page as `cus_001` asks "Quantos créditos me restam?"
    (answer with the numbers and "Fonte: sua conta Hefstai"); public page asks the same (asked to sign in, no
    numbers); signed page asks for a refund of `inv_1002` (request opened, pending approval). Check the agent log
    shows `account_answered`, `account_sign_in` and `refund_request` with no message text or account values.

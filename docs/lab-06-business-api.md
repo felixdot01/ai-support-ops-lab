@@ -1,6 +1,6 @@
 # Lab 6: Business API connected to the agent
 
-Status: built and tested with scripted models and the in-process business API; **not deployed yet**. The deployment steps are in the [runbook](runbook.md#business-api-lab-6) and each one needs the maintainer. No paid API call was made. Builds on [Lab 4](lab-04-rag-agent.md) (the simulated API and the refund requests) and [Lab 5](lab-05-evaluation.md) (widget identity validation).
+Status: done and deployed on 9 December 2026 (see [Deployment](#deployment-9-december-2026)). Built and tested with scripted models and the in-process business API; the deployment followed the [runbook](runbook.md#business-api-lab-6), one step at a time with the maintainer. No paid evaluation was run; the widget tests used the real triage model for a few messages. Builds on [Lab 4](lab-04-rag-agent.md) (the simulated API and the refund requests) and [Lab 5](lab-05-evaluation.md) (widget identity validation).
 
 ## Problem
 
@@ -57,9 +57,31 @@ The six account conversations: credits left (EN), plan and renewal (PT), latest 
 
 Zero for this lab's development: scripted models only. An account answer costs the triage call (about USD 0.0002) and nothing else, against about USD 0.0043 for a help-center answer with the check. The API container is limited to 256 MB of memory and half a CPU.
 
+## Deployment (9 December 2026)
+
+Order: `git pull` to `6ef84fb`, backup, the running agent image tagged `hefstai-agent:lab5-rollback`, then the runbook steps.
+
+| Step | Result |
+|---|---|
+| Verified flag on the server's Chatwoot | `true` for the conversation of the signed `cus_001` page, `false` for an anonymous one; the widget inbox is id 1 |
+| Shared key | written to `bizapi/.env` and `agent/.env` by `new-key.sh`, both mode 600, value never shown |
+| Business API image | 19 tests passed inside it; container `healthy` on 127.0.0.1:8200 |
+| Agent | `BIZAPI_BASE_URL`, `BIZAPI_INBOX_ID=1`; 391 tests passed inside the new image; recreated and `healthy` |
+
+Three widget messages behaved as designed:
+
+| Test | Result |
+|---|---|
+| Signed page (`cus_001`): "Quantos créditos me restam?" | "Créditos de IA: 4.200 usados de 15.000 neste período, restam 10.800." with "Fonte: sua conta Hefstai"; no answer or check call |
+| Public page, no hash: same question | Asked to sign in, no number shown |
+| Signed page: "Quero o reembolso da fatura inv_1002" | Request `ref_0001` opened, pending approval; customer told a person decides; note with the account and "Above EUR 50: review first"; team billing, priority high, label `refund-over-50` |
+
+The agent log for the three showed `account_answered`, `account_sign_in` and `refund_over_limit`, and no customer text or account value (a search for the message words, the credit number and the customer name found 0 lines).
+
+Two things learned for the runbook: the widget keeps a contact's history, so a signed message can land in an older conversation (look it up by the contact identifier, not the newest conversation); and the bot ignores a conversation a person owns, so resolve the earlier test conversation before testing again.
+
 ## Limitations
 
-- **Not deployed.** The webhook field `conversation.meta.hmac_verified` comes from Chatwoot's source; it must be checked once on the server's Chatwoot version before the API is turned on (runbook step).
 - **A phrase list decides what is an account question.** It catches the common EN/PT phrasings; a miss falls back to the help center or a person, never to invented numbers.
 - **Still a simulated API.** Five synthetic customers; only refund requests are written, and their SQLite file is not in the backup script yet.
 - **Only the widget inbox can be verified.** Email or other channels never get account data.

@@ -79,9 +79,9 @@ flowchart LR
 - [x] **Lab 1: Infrastructure and helpdesk** ([docs](docs/lab-01-infrastructure.md))
 - [x] **Lab 2: Knowledge base, RAG and AI agent answering in Chatwoot** ([docs](docs/lab-02-knowledge-base-rag.md)): agent live in the widget, evaluated on 70 cases ([results](docs/lab-02-evaluation.md))
 - [x] **Lab 3: Triage and routing with AI** ([docs](docs/lab-03-triage.md)): classifier, routing rules and evaluation on 100 test tickets ([results](docs/lab-03-evaluation.md)); deployed and tested from the widget
-- [x] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; tested with scripted models and deployed on 7 December 2026. The simulated business API is **not deployed** yet
+- [x] **Lab 4: RAG agent with human-in-the-loop** ([docs](docs/lab-04-rag-agent.md)): LangGraph flow, hybrid search, groundedness check, escalation matrix, agent assist, Langfuse traces; tested with scripted models and deployed on 7 December 2026. The simulated business API was connected in Lab 6
 - [x] **Lab 5: Evaluation with the real models** ([docs](docs/lab-05-evaluation.md)): the 20 conversations with Haiku and Sonnet, 40 labelled drafts for the fact-checker, policy compliance per rule, one fix measured before and after; USD 0.17 in total
-- [ ] **Lab 6: Business API connected to the agent** ([docs](docs/lab-06-business-api.md)): API in its own hardened container with refund requests in SQLite, account data only for contacts verified in the widget inbox, account questions answered by template ([Decision 008](docs/decisions/008-lab6-account-answers-by-template.md)); built and tested, not deployed yet
+- [x] **Lab 6: Business API connected to the agent** ([docs](docs/lab-06-business-api.md)): API in its own hardened container with refund requests in SQLite, account data only for contacts verified in the widget inbox, account questions answered by template ([Decision 008](docs/decisions/008-lab6-account-answers-by-template.md)); deployed on 9 December 2026 and tested from the widget
 - [ ] Later labs: quality assurance
 - [ ] Portfolio packaging
 
@@ -126,7 +126,7 @@ From the [evaluation](docs/lab-05-evaluation.md) with the real models (one run e
 | Fact-checker, test split: bad drafts let through / good drafts blocked | 0 / 9 and 0 / 7 |
 | Cost of all Lab 5 runs | USD 0.17 |
 
-Main limitations: synthetic single-author data, small samples, and widget identity validation turned on but tested only from a local signed page (the business API is not connected yet). See [Decision 007](docs/decisions/007-lab5-security-rule-and-check.md).
+Main limitations: synthetic single-author data, small samples, and widget identity validation turned on but tested only from a local signed page (the business API was connected later, in Lab 6). See [Decision 007](docs/decisions/007-lab5-security-rule-and-check.md).
 
 ## Documentation
 
