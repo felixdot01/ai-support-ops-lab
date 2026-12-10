@@ -35,6 +35,8 @@ The [v2 plan](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS) asked for: a ta
 
 ### Public demo (Streamlit Community Cloud, free)
 
+Live at **https://hefstai-support-ops.streamlit.app** since 10 December 2026, on synthetic data only.
+
 [`analytics/streamlit_app.py`](../analytics/streamlit_app.py) is the entry point for a public demo. It generates the seeded synthetic load in a temporary folder and draws the same dashboard; it has no secret and never reads a real events file, so the public page can only show synthetic data. To publish (the maintainer's own Streamlit account):
 
 1. Sign in at share.streamlit.io with GitHub and allow access to this repository.
