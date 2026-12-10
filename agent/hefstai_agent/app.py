@@ -114,6 +114,7 @@ def build_app() -> FastAPI:
 
     from .chatwoot import ChatwootClient
     from .config import load_settings
+    from .events import build_event_store
     from .llm import Answerer
     from .bizapi import BizApiClient
     from .tracing import build_tracer
@@ -142,6 +143,7 @@ def build_app() -> FastAPI:
         triager=Triager(s.triage_model, s.triage_max_tokens) if s.triage_enabled else None,
         verifier=Verifier(s.verifier_model, s.verifier_max_tokens) if s.graph_enabled else None,
         tracer=tracer,
+        events=build_event_store(s.events_db_path),
         bizapi=BizApiClient(s.bizapi_base_url, s.bizapi_api_key, retry=retry) if s.graph_enabled and s.bizapi_base_url and s.bizapi_api_key else None,
     )
     return create_app(agent)

@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 
 from .config import Settings
+from .events import PLANS, NullEventStore, message_event
 from .limits import DailyBudget, SlidingWindowLimiter
 from .llm import Answerer
 from .policy import HANDOFF_MESSAGE, SOURCE_LABEL, Decision, asks_for_human, guess_language, reports_compromise
@@ -64,7 +65,8 @@ def parse_event(payload: dict, verified_inbox_id: int | None = None) -> Incoming
 
 
 class SupportAgent:
-    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None, bizapi=None, tracer=None):
+    def __init__(self, settings: Settings, retrieve, answerer: Answerer, chatwoot, triager=None, verifier=None, bizapi=None, tracer=None,
+                 events=None):
         self.s = settings
         self.retrieve = retrieve  # sync callable(question, k) -> list[SearchHit]
         self.answerer = answerer
@@ -73,6 +75,7 @@ class SupportAgent:
         self.verifier = verifier  # groundedness check, used by the graph flow only
         self.bizapi = bizapi  # business API client, used by the graph flow only (refund requests)
         self.tracer = tracer or NullTracer()  # Langfuse traces, graph flow only
+        self.events = events or NullEventStore()  # Lab 9: one row per handled message, no text
         self.triaged: dict[int, object] = {}  # message id -> TriageOutcome | None, filled by the graph flow
         self.graph = None
         if settings.graph_enabled:
@@ -166,6 +169,7 @@ class SupportAgent:
         await self.deliver(msg, decision, note, info)
         info.update(action=decision.action, ms=int(1000 * (time.monotonic() - started)))
         log.info(json.dumps(info))  # ids, decision and usage only; no message text
+        await asyncio.to_thread(self.events.record, message_event(info, guess_language(msg.text)))  # never raises
         return decision
 
     async def deliver(self, msg: IncomingMessage, decision: Decision, note: str, info: dict) -> None:
@@ -198,6 +202,8 @@ class SupportAgent:
             # an answered conversation at SLA risk also goes to people, who see it labelled and prioritised
             info["sla_handoff"] = decision.action != "escalate" and reply_sent
             await attempt("handoff", self.chatwoot.hand_off(msg.conversation_id))
+            if info.get("plan") in PLANS:  # Lab 9: the SLA checker reads the plan from this label
+                await attempt("plan_label", self.chatwoot.add_labels(msg.conversation_id, [f"plan-{info['plan']}"]))
         if errors:
             info["chatwoot_error"] = errors[0].split(":", 1)[1]  # same field as before Lab 7: the first error type
             info["chatwoot_errors"] = errors
