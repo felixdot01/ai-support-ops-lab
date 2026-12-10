@@ -14,8 +14,11 @@ services:
     env_file:
       - ../rag/.env   # KB_DB_PASSWORD, EMBEDDING_MODEL (same index settings as the indexer)
       - .env          # ANTHROPIC_API_KEY, CHATWOOT_* (see .env.example)
+    environment:
+      EVENTS_DB_PATH: /data/events.sqlite3   # Lab 9 support events, no customer text
     volumes:
       - rag_models:/models   # embedding model already downloaded by the indexer
+      - agent_events:/data   # Lab 9: events SQLite file, in the backup
     restart: unless-stopped
     # hardening
     user: "1000:1000"
@@ -39,3 +42,4 @@ services:
 volumes:
   rag_models:
     external: true
+  agent_events:

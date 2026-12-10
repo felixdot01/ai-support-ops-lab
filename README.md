@@ -59,6 +59,7 @@ flowchart LR
 | Retrieval | Local embeddings (fastembed, `embeddinggemma-300m`) and pgvector in the same Postgres |
 | Support agent | Python (FastAPI) service behind a Chatwoot Agent Bot; LangGraph flow with triage and answers on Claude Haiku 5.5 (`claude-haiku-5-5`) and a groundedness check on Claude Sonnet 5.5 (`claude-sonnet-5-5`) |
 | Traces | Langfuse Cloud: ids, tokens, cost and timings, never message text |
+| Support analytics | Events in SQLite (no message text), a cron SLA checker, a Streamlit dashboard and Markdown reports (Lab 9) |
 | Edge protection | Cloudflare custom rule (POST only) and rate limiting rule on the webhook path |
 | DNS / CDN | Cloudflare Free (domain registered at Namecheap) |
 
@@ -72,7 +73,7 @@ flowchart LR
 | Chatwoot (self-hosted community edition) | EUR 0 |
 | Embeddings (local model, Lab 2) | EUR 0 |
 | LLM API (Haiku 5.5 triage and answer, Sonnet 5.5 check) | measured in Lab 5 about USD 0.0043 per answered message, most of it the check, and about USD 0.0002 per hand-off decided before retrieval; daily cap USD 0.50 and a USD 5 monthly limit in the Anthropic Console |
-| **Target total** | **EUR 10 to 15** |
+| **Target total** | **EUR 10 to 15**; Lab 9 [cost report](docs/lab-09-cost-report.md): EUR 12.92 at about 11 conversations a day |
 
 ## Lab status
 
@@ -84,10 +85,10 @@ flowchart LR
 - [x] **Lab 6: Business API connected to the agent** ([docs](docs/lab-06-business-api.md)): API in its own hardened container with refund requests in SQLite, account data only for contacts verified in the widget inbox, account questions answered by template ([Decision 008](docs/decisions/008-lab6-account-answers-by-template.md)); deployed on 9 December 2026 and tested from the widget
 - [x] **Lab 7: Reliability** ([docs](docs/lab-07-reliability.md)): business API SQLite in the backup with a tested restore; retries with backoff and a fallback to a person when a reply cannot be delivered; queue drained on restart and the in-memory limits tested; five incidents reproduced locally with a [`.http` collection](incidents/lab-07.http); two blameless [post-mortems](docs/postmortems/); Full (strict), the zone's client certificate and a Cloudflare-only firewall ([Decision 009](docs/decisions/009-lab7-origin-lock-down.md)). Deployed on 9 December 2026
 - [x] **Lab 8: AI quality assurance** ([docs](docs/lab-08-ai-qa.md)): frozen 100-ticket set with expected outcomes and a KPI baseline (86% correct, 0 unsafe); two improvements measured on it (billing split and 10 Portuguese articles: 90% correct, AI resolution of answerable tickets 53% to 69%); a judge calibrated on 40 grades by the maintainer (dev 90.9%, test 77.8%, below the 85% target and kept as an auxiliary indicator); Haiku vs Sonnet as checker, Sonnet kept ([Decision 010](docs/decisions/010-lab8-checker-model.md)); 24 adversarial conversations resisted with the real models; a human refund decision cycle; a CI quality gate. About USD 0.90 in paid runs. Deployed on 9 December 2026; the refund decision cycle was checked from the widget
-- [ ] Lab 9: Support operations and analytics (events without customer text, SLA alerts, dashboard, Voice of Customer, real cost)
+- [x] **Lab 9: Support operations and analytics** ([docs](docs/lab-09-support-ops.md)): an events table with no customer text (ids, enums, tokens, cost), in the backup; first-reply SLA per plan from the help center with a cron checker that warns at 80% of the target and flags a breach in Chatwoot, without n8n ([Decision 011](docs/decisions/011-lab9-events-and-sla-alerts.md)); a read-only Streamlit dashboard, a [Voice of Customer report](docs/lab-09-voc-report.md) and a [cost report](docs/lab-09-cost-report.md) from the same metrics, checked on a synthetic load of 150 conversations; EUR 12.92 a month at that volume, against the EUR 15 ceiling. Built and tested on 10 December 2026 with no paid call; deployment pending
 - [ ] Lab 10: Portfolio (case study, video, release v1.0.0)
 
-Backups: a [script](infra/backup/backup.sh) run every 2 days, covering both databases, Chatwoot's files and, since Lab 7, the business API's SQLite file, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
+Backups: a [script](infra/backup/backup.sh) run every 2 days, covering both databases, Chatwoot's files and, since Labs 7 and 9, the business API's SQLite file and the agent's events, with a restore check and a copy to the maintainer's computer ([runbook](docs/runbook.md#backup)).
 
 Labs 7 to 10 follow the plan approved on 9 December 2026 (Proposal and Roadmap v2); this list mirrors it.
 
@@ -145,6 +146,8 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Lab 5: Evaluation with the real models](docs/lab-05-evaluation.md)
 - [Lab 6: Business API connected to the agent](docs/lab-06-business-api.md)
 - [Lab 7: Reliability](docs/lab-07-reliability.md)
+- [Lab 8: AI quality assurance](docs/lab-08-ai-qa.md)
+- [Lab 9: Support operations and analytics](docs/lab-09-support-ops.md), [Voice of Customer report](docs/lab-09-voc-report.md), [cost report](docs/lab-09-cost-report.md)
 - Post-mortems: [reply not delivered](docs/postmortems/2026-12-reply-not-delivered.md) (real, Lab 2), [outdated article](docs/postmortems/2026-12-outdated-article-simulated.md) (simulated, Lab 7)
 - [Runbook](docs/runbook.md)
 - [Decision 001: VPS provider](docs/decisions/001-vps-provider.md)
@@ -156,6 +159,8 @@ Main limitations: synthetic single-author data, small samples, and widget identi
 - [Decision 007: Text rule for account compromise; groundedness check unchanged](docs/decisions/007-lab5-security-rule-and-check.md)
 - [Decision 008: Account answers by template, verified contacts only](docs/decisions/008-lab6-account-answers-by-template.md)
 - [Decision 009: Origin lock-down: Full (strict), zone client certificate, Cloudflare-only firewall](docs/decisions/009-lab7-origin-lock-down.md)
+- [Decision 010: Keep Sonnet as the fact-checker](docs/decisions/010-lab8-checker-model.md)
+- [Decision 011: Events in SQLite, SLA alerts from a cron checker](docs/decisions/011-lab9-events-and-sla-alerts.md)
 - [Security and publishing hygiene](SECURITY.md)
 
 ## Security

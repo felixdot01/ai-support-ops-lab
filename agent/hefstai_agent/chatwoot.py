@@ -76,5 +76,11 @@ class ChatwootClient:
     async def assign_team(self, conversation_id: int, team_id: int) -> None:
         await self._call("POST", f"{self.base}/{conversation_id}/assignments", {"team_id": team_id})
 
+    async def open_conversations(self, page: int) -> list[dict]:
+        """One page (25) of the conversations waiting for people (status open), as Chatwoot returns them."""
+        r = await self._call("GET", f"{self.base}?status=open&assignee_type=all&page={int(page)}")
+        data = r.json().get("data") or {}
+        return list(data.get("payload") or [])
+
     async def aclose(self) -> None:
         await self.http.aclose()

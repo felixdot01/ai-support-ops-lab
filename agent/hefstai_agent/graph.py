@@ -53,6 +53,9 @@ def build_graph(agent):
         customer = None
         if agent.bizapi is not None and msg.customer_id and reason not in NO_LOOKUP_REASONS:
             customer = await fetch_customer(agent.bizapi, msg.customer_id)
+        plan = ((customer or {}).get("plan") or {}).get("plan")
+        if isinstance(plan, str):
+            state["info"]["plan"] = plan  # an enum (free, starter, pro, business): SLA label and events
         answer_draft = state.get("answer")
         draft = answer_draft.answer if answer_draft is not None else ""
         by_id = state.get("by_id") or {}

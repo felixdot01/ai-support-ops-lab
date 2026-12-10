@@ -21,7 +21,8 @@ COPY agent/hefstai_agent ./hefstai_agent
 COPY agent/tests ./tests
 COPY agent/pytest.ini ./
 
-RUN useradd --create-home --uid 1000 app
+# /data is a Docker volume holding the support events (Lab 9), written by the normal user
+RUN useradd --create-home --uid 1000 app && mkdir -p /data && chown app /data
 USER app
 
 EXPOSE 8100
