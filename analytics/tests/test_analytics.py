@@ -125,7 +125,7 @@ def test_cost_report_against_the_ceiling(synthetic_db):
 
 
 def test_cost_report_flags_a_total_above_the_ceiling():
-    m = {"period": {"days": 1}, "cost_usd": 1.0, "conversations": 200, "cost_per_conversation_usd": 0.005}
+    m = {"period": {"days": 1}, "cost_usd": 1.0, "conversations": 200, "messages": 240, "cost_per_conversation_usd": 0.005}
     r = cost.report(m, "test", usd_eur=1.0)
     assert not r["within_ceiling"] and "ABOVE" in cost.render(r)
 
@@ -164,3 +164,15 @@ def test_dashboard_renders_without_errors(synthetic_db):
     assert labels[:3] == ["AI resolution", "Handed off", "SLA compliance"]
     m = compute(load(synthetic_db)[0])
     assert app.metric[0].value == f"{100 * m['ai_resolution_rate']:.1f}%"
+
+
+def test_production_scenarios_break_down_each_item(synthetic_db):
+    m = compute(load(synthetic_db)[0])
+    small, medium, large = cost.production(m, usd_eur=1.0)
+    assert [s["per_day"] for s in (small, medium, large)] == [10, 100, 1000]
+    for s in (small, medium, large):
+        assert s["total_eur"] == pytest.approx(sum(s["items"].values()), abs=0.05)
+    assert small["items"]["Langfuse Cloud traces"] == 0 and large["items"]["Langfuse Cloud traces"] >= 29
+    assert large["items"]["Fact check, Sonnet 5.5"] > large["items"]["Answer, Haiku 5.5"]
+    assert not small["daily_cap_hit"] and large["daily_cap_hit"] and large["console_limit_hit"]
+    assert cost.langfuse_usd(50_000) == 0 and cost.langfuse_usd(100_000) == 29 and cost.langfuse_usd(250_000) == 29 + 12

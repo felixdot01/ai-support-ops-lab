@@ -58,10 +58,10 @@ PYTHONPATH=../agent:. python -m hefstai_analytics.cost /tmp/events-synthetic.sql
 | Chatwoot listing | `open_conversations` against an `httpx.MockTransport` | Right path, query and parsing |
 | Metrics | A hand-made set of 4 conversations, every KPI checked by hand | All match |
 | Synthetic load | 150 conversations, 14 days, both languages, warnings and breaches present, same seed gives the same metrics; a breach always follows a warning and a hand-off | Pass |
-| Reports | VoC and cost reports cite `metrics.compute`'s numbers; the committed copies in `docs/` equal a fresh run | Pass |
+| Reports | VoC and cost reports cite `metrics.compute`'s numbers; the committed copies in `docs/` equal a fresh run; each production scenario's items add up to its total, Langfuse moves to Core and the caps bind where expected | Pass |
 | Dashboard | Headless run: no exception, synthetic warning shown, tiles equal the metrics; also opened in a browser ([screenshot](images/lab-09-dashboard.png)) | Pass |
 
-Totals: agent 492 tests, analytics 12, end-to-end 84, plus the existing suites; ruff, bandit and pip-audit clean.
+Totals: agent 492 tests, analytics 13, end-to-end 84, plus the existing suites; ruff, bandit and pip-audit clean.
 
 ## Result
 
@@ -84,9 +84,20 @@ These numbers describe the synthetic mix, which is an assumption, not the live o
 
 From the [cost report](lab-09-cost-report.md): fixed bills EUR 12.00 a month (VPS 11, domain about 1), API at the synthetic volume (about 11 conversations a day) EUR 0.92, **total EUR 12.92**. The ceiling allows about 1,050 conversations a month. The paid evaluation runs of Labs 2 to 8 cost USD 1.46 in all, one-off.
 
-One finding: the Anthropic Console limit of USD 5 a month is the real cap on API spend (the agent's USD 0.50 daily cap alone would allow USD 15), and USD 5 is about EUR 4.30, so the worst possible month is **EUR 16.30, above the ceiling**. Lowering the Console limit to USD 3 keeps the worst case at about EUR 14.60. That is a setting in the Console, left to the maintainer.
+One finding: the Anthropic Console limit of USD 5 a month is the real cap on API spend (the agent's USD 0.50 daily cap alone would allow USD 15), and USD 5 is about EUR 4.30, so the worst possible month is **EUR 16.30, above the ceiling**. This is a lab, not a live service, so the limit stays; a live service would lower it to USD 3 (worst case about EUR 14.60) or raise the ceiling.
 
-The production figure replaces the synthetic one after deployment: a week of real events from the backup, with the Console's month-to-date figure passed as `--console-usd`.
+**If it ran live.** The report breaks the monthly cost down per item at 10, 100 and 1,000 conversations a day, with the observed mix and the measured unit costs:
+
+| EUR per month | 10 a day | 100 a day | 1,000 a day |
+|---|---|---|---|
+| Model API (triage, answer, Sonnet check) | 0.86 | 8.57 | 85.72 |
+| Langfuse Cloud | 0 (Hobby) | 0 (Hobby) | 45.15 (Core) |
+| VPS and domain | 12.00 | 12.00 | 12.00 |
+| **Total** | **12.86** | **20.57** | **142.86** |
+
+The Sonnet fact check is about 84% of the total API cost at every volume, so it is the first lever (Decision 010 kept it for safety). From about 100 conversations a day the EUR 15 ceiling no longer holds, and the Console limit must go up; from about 150 a day the agent's USD 0.50 daily cap starts handing every message to a person. Not priced: the people who answer the hand-offs, an offsite backup service and a bigger VPS (the KVM 2 was never load-tested).
+
+After deployment, a week of real events from the backup replaces the synthetic volume, with the Console's month-to-date figure passed as `--console-usd`.
 
 ## Limitations
 

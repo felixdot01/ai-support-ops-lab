@@ -107,6 +107,7 @@ def compute(rows: list[dict]) -> dict:
     return {
         "conversations": n,
         "messages": len(messages),
+        "answered_messages": sum(r.get("action") == "answer" for r in messages),
         "period": {"first_day": days[0] if days else None, "last_day": days[-1] if days else None, "days": len(days)},
         "ai_resolved": len(resolved),
         "ai_resolution_rate": _rate(len(resolved), n),
