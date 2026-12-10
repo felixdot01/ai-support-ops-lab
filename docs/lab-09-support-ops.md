@@ -10,7 +10,7 @@ After Lab 8 the agent answers, triages and hands off well, but nobody can see ho
 - The help center promises a first human reply per plan (Free 72 hours, Starter 48, Pro 24 business hours, Business 4 business hours), but nothing measures it or warns anyone before a target is missed. Lab 7 listed "no alerting" as a limitation.
 - The monthly cost was a target (EUR 10 to 15) and a per-message estimate, not a figure checked against the bills.
 
-The [v2 plan](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS) asked for: a table of events without customer text, an SLA per plan with an alert before the breach (n8n optional), a Streamlit dashboard, a Voice of Customer report and the real cost against the EUR 15 ceiling. Done when: the dashboard runs on a synthetic load of at least 100 conversations, an SLA alert fires in a test, and the report cites the dashboard's numbers.
+The v2 plan asked for: a table of events without customer text, an SLA per plan with an alert before the breach (n8n optional), a Streamlit dashboard, a Voice of Customer report and the real cost against the EUR 15 ceiling. Done when: the dashboard runs on a synthetic load of at least 100 conversations, an SLA alert fires in a test, and the report cites the dashboard's numbers.
 
 ## Decision
 

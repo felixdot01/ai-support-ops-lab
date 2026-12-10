@@ -9,7 +9,7 @@ Since Lab 1, Cloudflare proxies `support.hefstai.com` in SSL mode Full, Caddy se
 1. **Full accepts any certificate** from the origin, so Cloudflare cannot tell the real server from an impostor on the path.
 2. **The origin answers anyone who knows its IP address.** Cloudflare's protections (the POST-only rule and the rate limit on the webhook, the proxy hiding the IP) can be bypassed by going straight to the server.
 
-The [v2 roadmap](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS) asks for Full (strict) and an origin that only accepts Cloudflare. The options considered:
+The v2 roadmap asks for Full (strict) and an origin that only accepts Cloudflare. The options considered:
 
 | Option | What it proves | Cost |
 |---|---|---|
