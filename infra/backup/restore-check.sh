@@ -6,11 +6,14 @@
 #
 #   bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/hefstai_kb-<ts>.dump
 #   bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/bizapi-<ts>.sqlite3
+#   bash ~/lab/ai-support-ops-lab/infra/backup/restore-check.sh ~/backups/events-<ts>.sqlite3
+# An events copy (Lab 9) is checked the same way in the agent image: integrity check and row counts.
 set -euo pipefail
 
-DUMP="${1:?usage: restore-check.sh <file.dump | bizapi-<ts>.sqlite3>}"
+DUMP="${1:?usage: restore-check.sh <file.dump | bizapi-<ts>.sqlite3 | events-<ts>.sqlite3>}"
 CHATWOOT_DIR="${CHATWOOT_DIR:-$HOME/lab/chatwoot}"
 BIZAPI_IMAGE="${BIZAPI_IMAGE:-hefstai-bizapi:local}"
+AGENT_IMAGE="${AGENT_IMAGE:-hefstai-agent:local}"
 [[ -f "$DUMP" ]] || { echo "$DUMP not found" >&2; exit 1; }
 
 pg() { docker compose --project-directory "$CHATWOOT_DIR" exec -T postgres "$@"; }
@@ -26,6 +29,17 @@ if [[ -f "$sums" ]]; then
   echo "checksum ok"
 else
   echo "no SHA256SUMS-$ts next to the dump; checksum not verified"
+fi
+
+if [[ "$(basename "$DUMP")" == events-*.sqlite3 ]]; then
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  cp -- "$DUMP" "$WORK/events.sqlite3"
+  docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" \
+    --cap-drop ALL --security-opt no-new-privileges:true -v "$WORK:/restore" \
+    "$AGENT_IMAGE" python -m hefstai_agent.events check /restore/events.sqlite3
+  echo "restore check passed; the copy was deleted"
+  exit 0
 fi
 
 if [[ "$DUMP" == *.sqlite3 ]]; then
