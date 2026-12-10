@@ -1,13 +1,15 @@
-"""The label script for Chatwoot must register every label the agent can set."""
+"""The Chatwoot label script must register every label the agent can set. Lives here, not in agent/tests,
+because it reads infra/ and the agent's tests also run inside the agent image. Free."""
 import re
-from pathlib import Path
 from typing import get_args
 
-from hefstai_agent.sla_check import BREACH_LABEL, WARNING_LABEL
-from hefstai_agent.sla import TARGETS
-from hefstai_agent.triage import Triage
+from .support import ROOT
 
-SCRIPT = Path(__file__).resolve().parents[2] / "infra" / "chatwoot" / "labels.rb"
+from hefstai_agent.sla import TARGETS  # noqa: E402,I001  (sys.path is set by e2e.support)
+from hefstai_agent.sla_check import BREACH_LABEL, WARNING_LABEL  # noqa: E402,I001
+from hefstai_agent.triage import Triage  # noqa: E402,I001
+
+SCRIPT = ROOT / "infra" / "chatwoot" / "labels.rb"
 
 
 def script_labels() -> set[str]:
