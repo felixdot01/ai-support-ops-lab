@@ -176,3 +176,14 @@ def test_production_scenarios_break_down_each_item(synthetic_db):
     assert large["items"]["Fact check, Sonnet 5.5"] > large["items"]["Answer, Haiku 5.5"]
     assert not small["daily_cap_hit"] and large["daily_cap_hit"] and large["console_limit_hit"]
     assert cost.langfuse_usd(50_000) == 0 and cost.langfuse_usd(100_000) == 29 and cost.langfuse_usd(250_000) == 29 + 12
+
+
+def test_public_demo_entry_point_uses_only_synthetic_data():
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "analytics/streamlit_app.py"), default_timeout=60)
+    app.run()
+    assert not app.exception
+    assert app.warning[0].value.startswith("Synthetic data: synthetic (seed 9, 150 conversations)")
+    assert len(app.metric) == 6

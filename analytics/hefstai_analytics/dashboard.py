@@ -2,6 +2,7 @@
 
     streamlit run analytics/hefstai_analytics/dashboard.py -- /path/to/events.sqlite3
 
+The public demo (Streamlit Community Cloud) runs analytics/streamlit_app.py, which generates the synthetic load.
 Run it on your own computer against the synthetic file or a copy of the production events from the backup, or
 on the VPS bound to 127.0.0.1 and reached through an SSH tunnel. It is never exposed through Caddy.
 """
@@ -31,8 +32,8 @@ def bars(data: dict, label: str, names: dict | None = None, title: str = "") -> 
                     tooltip=[label, "Conversations"]).properties(height=alt.Step(30)))
 
 
-def main() -> None:
-    path = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("EVENTS_DB", "")
+def main(path: str | None = None) -> None:
+    path = path or (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("EVENTS_DB", ""))
     st.set_page_config(page_title="Hefstai support operations", layout="wide")
     st.title("Support operations")
     if not path or not Path(path).is_file():
@@ -82,4 +83,5 @@ def main() -> None:
                                for k, v in m["by_language"].items()]), hide_index=True)
 
 
-main()
+if __name__ == "__main__":  # `streamlit run` executes the file as __main__; streamlit_app.py imports it
+    main()
