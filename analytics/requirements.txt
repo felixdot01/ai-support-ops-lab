@@ -1,0 +1,2 @@
+# Dashboard only (Lab 9). metrics, synthetic, voc and cost use the standard library and the agent package.
+streamlit==1.68.0
