@@ -25,3 +25,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 models/
+
+# Lab 9: event files (synthetic or copies of production) stay out of Git
+*.sqlite3
