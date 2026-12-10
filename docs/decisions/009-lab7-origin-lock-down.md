@@ -1,6 +1,6 @@
 # Decision 009: Lock the origin down with Full (strict), a zone client certificate and a Cloudflare-only firewall
 
-Date: 9 December 2026. Status: accepted (the maintainer approved the Lab 7 scope with this change); not yet applied on the server.
+Date: 9 December 2026. Status: accepted and applied on the server on 9 December 2026 ([Lab 7 deployment](../lab-07-reliability.md#deployment-9-december-2026)); re-checked on 10 December 2026 (see below).
 
 ## Context
 
@@ -40,3 +40,19 @@ The [v2 roadmap](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS) asks for Ful
 - The CA key never touches the server; losing it only means creating a new CA and certificate.
 - Rollback is per layer and quick: Full instead of Full (strict); the previous Caddyfile; `ufw allow 80/tcp` and `ufw allow 443/tcp`.
 - If zone-level Authenticated Origin Pulls with an uploaded certificate is not available on the Free plan when it is applied, fall back to B with Cloudflare's CA and record the weaker guarantee in Lab 7; A still applies.
+
+## Verification (10 December 2026)
+
+An external security review read the old status line and flagged the lock-down as possibly missing. Re-checked on the server, read-only:
+
+| Check | Result |
+|---|---|
+| UFW default policy | deny incoming, deny routed |
+| UFW rules open to anyone | SSH only (IPv4 and IPv6) |
+| UFW rules for 80 and 443 | 22, all Cloudflare ranges |
+| Public listening sockets | 22 (sshd), 80 and 443 (Caddy) |
+| Caddyfile | `client_auth` with `mode require_and_verify` and the zone CA as `trust_pool` |
+| TLS to the origin without the client certificate (`curl --resolve ...:127.0.0.1`) | refused in the handshake (curl exit 56) |
+| Through Cloudflare | HTTP 200, `server: cloudflare` |
+
+The server's Caddy still runs the `caddy:2` tag rather than the pinned digest in [`infra/caddy/docker-compose.yaml`](../../infra/caddy/docker-compose.yaml), as noted in Lab 7.
