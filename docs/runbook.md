@@ -38,7 +38,7 @@ bash infra/backup/backup.sh
 ls -lh ~/backups
 ```
 
-Settings, all optional: `KEEP=7`, `BACKUP_DIR=~/backups`, `CHATWOOT_DIR=~/lab/chatwoot`, `STORAGE_VOLUME=chatwoot_storage_data` (check the name with `docker volume ls | grep storage`), `BIZAPI_DIR=~/lab/ai-support-ops-lab/bizapi`.
+Settings, all optional: `KEEP=7`, `BACKUP_DIR=~/backups`, `CHATWOOT_DIR=~/lab/chatwoot`, `STORAGE_VOLUME=chatwoot_storage_data` (check the name with `docker volume ls | grep storage`), `BIZAPI_DIR=~/lab/ai-support-ops-lab/bizapi`, `AGENT_DIR=~/lab/ai-support-ops-lab/agent` (events, Lab 9).
 
 `.env` files are not in the backup: keep the secrets in your password manager. Never commit backups.
 
@@ -432,6 +432,63 @@ From a worktree of the branch with the venv active, after re-indexing if `kb/art
 `qa_judge score --run NAME --max-usd 0.15` adds the judge's KPIs (about USD 0.005 per answer sent). Bring the files
 under `agent/eval/runs` back with `tar` and `scp` (or `base64` when small): the server has no write access to GitHub,
 on purpose.
+
+## Lab 9: support operations and analytics
+
+What changed and why: [Lab 9](lab-09-support-ops.md). Each step needs the maintainer; nothing here calls a model.
+
+### 1. Deploy the agent with events
+
+1. Backup first (`bash infra/backup/backup.sh`) and tag the agent image (`docker tag hefstai-agent:local hefstai-agent:lab8-rollback`).
+2. Pull `main`, then `cd agent && docker compose build && docker compose up -d`. Compose creates the volume
+   `agent_events` and sets `EVENTS_DB_PATH=/data/events.sqlite3`; check the agent is `healthy`.
+3. Send one message from the widget, then count the rows without printing any:
+   `docker compose exec -T agent python -c "import sqlite3; print(sqlite3.connect('/data/events.sqlite3').execute('select count(*) from events').fetchone())"`.
+4. Run the backup again: the set now has `events-<ts>.sqlite3`. Check it with
+   `bash infra/backup/restore-check.sh ~/backups/events-<ts>.sqlite3`.
+
+Rollback: `docker tag hefstai-agent:lab8-rollback hefstai-agent:local && docker compose up -d`. The volume stays; delete
+it only after a backup (`docker volume rm agent_agent_events`).
+
+### 2. SLA checker: token and a first run
+
+1. Try the bot token first (no new user): `docker compose run --rm -T agent python -m hefstai_agent.sla_check`.
+   It prints counts only. A `sla_check_error` with `HTTPStatusError` means the bot token cannot list conversations.
+2. In that case create a Chatwoot user with the **Agent** role (never Administrator), add it to the widget inbox,
+   copy its access token from its profile and put it in `agent/.env` as `SLA_CHATWOOT_TOKEN` with
+   `bash scripts/set-secret.sh SLA_CHATWOOT_TOKEN` (never paste it in a chat). Run the command again.
+3. Check that the conversations list has `waiting_since` and labels: the first run's `open` count must match the
+   open conversations in Chatwoot.
+
+### 3. Prove an alert on the server
+
+1. From the widget, ask for a person; in Chatwoot add the label `plan-business` to that conversation.
+2. Run once with a tiny threshold: `docker compose run --rm -T -e SLA_WARN_AT=0.0001 agent python -m hefstai_agent.sla_check`.
+3. The conversation gets `sla-warning`, urgent priority and a private note with the due time; the log says
+   `"sla_warning": 1`. Resolve the test conversation afterwards.
+
+### 4. Schedule the checker
+
+`crontab -e` and add (every 10 minutes):
+
+```
+*/10 * * * * cd $HOME/lab/ai-support-ops-lab/agent && docker compose run --rm -T agent python -m hefstai_agent.sla_check >> $HOME/lab/sla-check.log 2>&1
+```
+
+The log has counts and error types only. To stop the alerts, remove the line.
+
+### 5. Dashboard and reports (on your computer)
+
+Copy the newest `events-<ts>.sqlite3` with the [offsite copy](#copy-offsite), then, from the repository with the venv active:
+
+```bash
+pip install -r analytics/requirements.txt
+streamlit run analytics/hefstai_analytics/dashboard.py -- ~/hefstai-backups/events-<ts>.sqlite3
+cd analytics && PYTHONPATH=../agent:. python -m hefstai_analytics.voc ~/hefstai-backups/events-<ts>.sqlite3
+PYTHONPATH=../agent:. python -m hefstai_analytics.cost ~/hefstai-backups/events-<ts>.sqlite3 --console-usd <month to date>
+```
+
+The events hold no customer text, but they are still operational data: keep the copies out of Git (`*.sqlite3` is ignored).
 
 ## Read-only access for AI agents (lab-ops)
 
