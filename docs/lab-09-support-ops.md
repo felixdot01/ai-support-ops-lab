@@ -113,7 +113,7 @@ The Sonnet fact check is about 84% of the total API cost at every volume, so it 
 - **Token.** The agent-bot token got `401` on the conversations list, so the checker uses a dedicated Chatwoot user with the Agent role (`SLA_CHATWOOT_TOKEN`), never an administrator. The server has no SMTP, so the invitation email never arrived; the user was confirmed from the Rails console.
 - **Alert.** With `SLA_WARN_AT=0.0001` one run warned 6 open conversations with `errors 0`; the test conversation with `plan-business` got `sla-warning`, urgent priority and a note with its due time (4 business hours). A normal run then reported 17 open, 0 warnings, 0 errors.
 - **Schedule.** Cron runs the checker every 10 minutes under `flock`, so a slow run never overlaps the next one.
-- **Labels.** Adding a label in the Chatwoot UI dropped the triage labels the agent had set through the API, because they were not registered in Settings → Labels. Register them before editing labels by hand (runbook).
+- **Labels.** Adding a label in the Chatwoot UI dropped the triage labels the agent had set through the API, because they were not registered in Settings → Labels. [`labels.rb`](../infra/chatwoot/labels.rb) now registers all 31 from the Rails runner (runbook).
 
 After deployment, a week of real events from the backup replaces the synthetic volume, with the Console's month-to-date figure passed as `--console-usd`.
 
