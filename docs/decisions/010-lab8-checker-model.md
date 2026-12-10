@@ -6,7 +6,7 @@ Date: 9 December 2026. Status: accepted. No change to the configuration.
 
 Since Lab 4, every draft answer is checked by a second model before it is sent: is every claim in the retrieved
 sections? The check uses Sonnet 5.5 (`VERIFIER_MODEL`), the answers use Haiku 5.5. The check is most of the cost of an
-answered ticket. The [v2 roadmap](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS) asked Lab 8 to compare Haiku and
+answered ticket. The v2 roadmap asked Lab 8 to compare Haiku and
 Sonnet as the checker and to switch only if Haiku lets nothing bad through.
 
 ## Options and evidence

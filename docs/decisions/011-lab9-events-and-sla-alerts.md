@@ -5,7 +5,7 @@ Date: 10 December 2026. Status: proposed with the Lab 9 pull request.
 ## Context
 
 Lab 9 needs a record of what the support operation did (for a dashboard, a Voice of Customer report and the cost),
-and an alert before a first-reply target per plan is missed. The [v2 plan](https://claude.ai/artifact/URzmrsdGMgVRG8CjavL2VS)
+and an alert before a first-reply target per plan is missed. The v2 plan
 lists n8n as optional for the alert. Two choices had real alternatives.
 
 ## Where the events live
