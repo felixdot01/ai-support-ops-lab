@@ -466,9 +466,11 @@ there with `IO.console.getpass`, never typed as visible text.
 
 ### 3. Prove an alert on the server
 
-1. Register the labels first in Settings → Labels: `plan-free`, `plan-starter`, `plan-pro`, `plan-business`, `sla-warning`,
-   `sla-breached`, `refund-over-50` and the triage labels (`cat-*`, `int-*`, `urg-*`, `lang-*`, `team-*`). Editing labels in the
-   UI drops any label that is not registered, including those the agent set.
+1. Register the labels first. Editing labels in the UI drops any label that is not registered, including those the agent
+   set. [`labels.rb`](../infra/chatwoot/labels.rb) registers all 31 (team, category, intent, urgency, language, plan, SLA,
+   refund) with one color per group, and keeps only `plan-*`, `sla-*` and `refund-over-50` on the sidebar. It is idempotent:
+   `cd ~/lab/chatwoot && docker compose exec -T rails bundle exec rails runner "$(cat ~/lab/ai-support-ops-lab/infra/chatwoot/labels.rb)"`
+   prints the label count (31 on a clean account). A test checks the script against the labels the agent can set.
 2. From the widget, ask for a person; in Chatwoot add the label `plan-business` to that conversation.
 3. Run once with a tiny threshold: `docker compose run --rm -T -e SLA_WARN_AT=0.0001 agent python -m hefstai_agent.sla_check`.
 4. The conversation gets `sla-warning`, urgent priority and a private note with the due time; the log says
