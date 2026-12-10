@@ -1,6 +1,6 @@
 # Lab 9: Support operations and analytics
 
-Status: built and tested locally on 10 December 2026 with scripted models and a synthetic load. No paid call was made. Not deployed yet: the server steps are in the [runbook](runbook.md#lab-9-support-operations-and-analytics) and each one needs the maintainer.
+Status: built and tested on 10 December 2026 with scripted models and a synthetic load, and deployed the same day ([runbook](runbook.md#lab-9-support-operations-and-analytics)). No paid call was made.
 
 ## Problem
 
@@ -106,6 +106,14 @@ One finding: the Anthropic Console limit of USD 5 a month is the real cap on API
 | **Total** | **12.86** | **20.57** | **142.86** |
 
 The Sonnet fact check is about 84% of the total API cost at every volume, so it is the first lever (Decision 010 kept it for safety). From about 100 conversations a day the EUR 15 ceiling no longer holds, and the Console limit must go up; from about 150 a day the agent's USD 0.50 daily cap starts handing every message to a person. Not priced: the people who answer the hand-offs, an offsite backup service and a bigger VPS (the KVM 2 was never load-tested).
+
+## Deployment (10 December 2026)
+
+- **Events.** The rebuilt agent recorded a real message as one row (action, category, language, cost, no text). The backup wrote `events-<ts>.sqlite3` and the restore check read it back.
+- **Token.** The agent-bot token got `401` on the conversations list, so the checker uses a dedicated Chatwoot user with the Agent role (`SLA_CHATWOOT_TOKEN`), never an administrator. The server has no SMTP, so the invitation email never arrived; the user was confirmed from the Rails console.
+- **Alert.** With `SLA_WARN_AT=0.0001` one run warned 6 open conversations with `errors 0`; the test conversation with `plan-business` got `sla-warning`, urgent priority and a note with its due time (4 business hours). A normal run then reported 17 open, 0 warnings, 0 errors.
+- **Schedule.** Cron runs the checker every 10 minutes under `flock`, so a slow run never overlaps the next one.
+- **Labels.** Adding a label in the Chatwoot UI dropped the triage labels the agent had set through the API, because they were not registered in Settings → Labels. Register them before editing labels by hand (runbook).
 
 After deployment, a week of real events from the backup replaces the synthetic volume, with the Console's month-to-date figure passed as `--console-usd`.
 

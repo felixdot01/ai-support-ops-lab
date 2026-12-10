@@ -454,28 +454,36 @@ it only after a backup (`docker volume rm agent_agent_events`).
 
 1. Try the bot token first (no new user): `docker compose run --rm -T agent python -m hefstai_agent.sla_check`.
    It prints counts only. A `sla_check_error` with `HTTPStatusError` means the bot token cannot list conversations.
-2. In that case create a Chatwoot user with the **Agent** role (never Administrator), add it to the widget inbox,
+2. In that case (it was the case on 10 December 2026) create a Chatwoot user with the **Agent** role (never Administrator), add it to the widget inbox,
    copy its access token from its profile and put it in `agent/.env` as `SLA_CHATWOOT_TOKEN` with
    `bash scripts/set-secret.sh SLA_CHATWOOT_TOKEN` (never paste it in a chat). Run the command again.
 3. Check that the conversations list has `waiting_since` and labels: the first run's `open` count must match the
    open conversations in Chatwoot.
 
+Without SMTP the invitation email never arrives. Confirm the user from the Rails console instead
+(from `~/lab/chatwoot`: `docker compose exec rails bundle exec rails c`, then `User.find_by(email: '<email>').confirm`) and set its password
+there with `IO.console.getpass`, never typed as visible text.
+
 ### 3. Prove an alert on the server
 
-1. From the widget, ask for a person; in Chatwoot add the label `plan-business` to that conversation.
-2. Run once with a tiny threshold: `docker compose run --rm -T -e SLA_WARN_AT=0.0001 agent python -m hefstai_agent.sla_check`.
-3. The conversation gets `sla-warning`, urgent priority and a private note with the due time; the log says
+1. Register the labels first in Settings → Labels: `plan-free`, `plan-starter`, `plan-pro`, `plan-business`, `sla-warning`,
+   `sla-breached`, `refund-over-50` and the triage labels (`cat-*`, `int-*`, `urg-*`, `lang-*`, `team-*`). Editing labels in the
+   UI drops any label that is not registered, including those the agent set.
+2. From the widget, ask for a person; in Chatwoot add the label `plan-business` to that conversation.
+3. Run once with a tiny threshold: `docker compose run --rm -T -e SLA_WARN_AT=0.0001 agent python -m hefstai_agent.sla_check`.
+4. The conversation gets `sla-warning`, urgent priority and a private note with the due time; the log says
    `"sla_warning": 1`. Resolve the test conversation afterwards.
 
 ### 4. Schedule the checker
 
-`crontab -e` and add (every 10 minutes):
+Every 10 minutes, with `flock` so a slow run never overlaps the next. This replaces any old line and needs no editor:
 
 ```
-*/10 * * * * cd $HOME/lab/ai-support-ops-lab/agent && docker compose run --rm -T agent python -m hefstai_agent.sla_check >> $HOME/lab/sla-check.log 2>&1
+( crontab -l 2>/dev/null | grep -v sla_check; echo '*/10 * * * * cd $HOME/lab/ai-support-ops-lab/agent && flock -n /tmp/sla-check.lock docker compose run --rm -T agent python -m hefstai_agent.sla_check >> $HOME/lab/sla-check.log 2>&1' ) | crontab -
 ```
 
-The log has counts and error types only. To stop the alerts, remove the line.
+Check with `crontab -l` and, after the next run, `tail -1 ~/lab/sla-check.log` (`"errors": 0`). The log has counts and
+error types only and grows about 15 KB a day. To stop the alerts, remove the line.
 
 ### 5. Dashboard and reports (on your computer)
 
