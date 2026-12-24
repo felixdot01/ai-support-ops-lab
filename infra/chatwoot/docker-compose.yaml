@@ -2,7 +2,7 @@ services:
   base: &base
     # Pinned by digest: the image that ran as Chatwoot 4.20.3 on 2026-12-07 (== :latest that day).
     # To upgrade, back up first, choose a vX.Y.Z tag and use its digest (docker buildx imagetools inspect).
-    image: chatwoot/chatwoot:latest@sha256:b2283d30d19715a949c051e76b96c41be7c6201eaaca0622838fdf9b04653662
+    image: chatwoot/chatwoot:latest@sha256:dd401384192b651d8d48555eacf521ea25291d30526fff9466dfab219c9888bd
     env_file: .env ## Change this file for customized env variables
     volumes:
       - storage_data:/app/storage
